@@ -32,10 +32,13 @@ Proyecto/
 │   │   ├── auth.py              # Login/logout con búsqueda multi-rol
 │   │   ├── mesero.py            # Gestión de pedidos
 │   │   ├── cocina.py            # Cola de preparación
-│   │   └── admin.py             # Administración del sistema
+│   │   ├── admin.py             # Administración del sistema
+│   │   └── cliente.py           # Menú, domicilios e historial
+│   ├── services/pedidos.py      # Validación y construcción de pedidos
 │   └── templates/               # Vistas HTML (Jinja2 + Bootstrap 5)
 │       ├── base.html
 │       ├── auth/
+│       ├── cliente/
 │       ├── mesero/
 │       ├── cocina/
 │       └── admin/
@@ -61,9 +64,14 @@ pip install -r requirements.txt
 ```
 
 ### 3. Configurar base de datos
-Edita `.env` con tus credenciales MySQL, luego ejecuta el esquema:
-```bash
-mysql -u root -p < database/schema.sql
+Configura las credenciales copiando y editando el archivo de ejemplo:
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+En una base de datos nueva, importa el esquema:
+```cmd
+cmd /c "mysql -u root -p < database\schema.sql"
 ```
 
 ### 4. Crear usuario administrador
@@ -76,21 +84,32 @@ python database/seed_admin.py
 python run.py
 ```
 
-Abre `http://localhost:5000` y entra con:
+Abre `http://127.0.0.1:5001`. El sistema tiene estos roles:
+
+- **Administrador:** configura usuarios, productos y mesas, y consulta indicadores.
+- **Mesero:** registra pedidos de salón, para llevar y domicilios; actualiza entregas y pagos.
+- **Cocina:** consulta la cola y avanza los estados de preparación.
+- **Cliente:** se registra desde la pantalla de login, pide productos disponibles y consulta su historial.
+
+Para demostración local, el administrador inicial es:
 - **Email:** admin@polirestaurante.com
 - **Password:** admin123
 
-## Roles del sistema
-| Rol     | Acceso                                        |
-|---------|-----------------------------------------------|
-| admin   | Dashboard, usuarios, productos, mesas + todo  |
-| mesero  | Crear pedidos, ver estado, marcar entregados  |
-| cocina  | Ver cola, cambiar estado (preparación → listo)|
+Los pagos se registran en modo manual: el cliente elige un método y queda pendiente hasta que un mesero o administrador confirme el resultado. No hay cobro real por pasarela electrónica.
+
+La aplicación inicia con debug desactivado y escucha solo en `127.0.0.1`. Para habilitar debug durante desarrollo local, establece `FLASK_DEBUG=1`. No uses las credenciales de demostración ni la clave de desarrollo en producción; configura un `SECRET_KEY` aleatorio y un servidor WSGI con HTTPS.
+
+### Pruebas
+```bash
+python -m unittest discover -s tests
+```
 
 ## Documentación Scrum
 
 El backlog del producto, los requisitos funcionales, las historias de usuario, los criterios de aceptación y la planificación por sprints están en [backlog-scrum.md](backlog-scrum.md).
 
+La estimación con Planning Poker, priorización de Wiegers, requisitos no funcionales, diagramas de arquitectura, trade-offs, patrones y ADR están en [documentacion-arquitectura.md](documentacion-arquitectura.md).
+
 Los mockups visuales correspondientes al Sprint 1 están en [mockups-sprint-1.html](mockups-sprint-1.html). Ábrelos en el navegador para tomar las capturas que se incluirán en el informe final.
 
-Para la presentación actual utiliza [entrega-sprint-1.md](entrega-sprint-1.md), que contiene únicamente el alcance, requisitos, historias, backlog y pantallas del Sprint 1. El archivo completo queda como planificación de las próximas entregas.
+El informe [entrega-sprint-1.md](entrega-sprint-1.md) conserva el alcance histórico del primer sprint. Para la entrega completa, usa este README, el backlog y la documentación de arquitectura enlazada arriba.

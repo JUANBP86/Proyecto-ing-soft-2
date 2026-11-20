@@ -13,6 +13,7 @@
 <h4 class="fw-bold mb-4"><i class="bi bi-plus-circle"></i> Nuevo pedido</h4>
 
 <form method="POST" id="form-pedido">
+  {% include '_csrf.html' %}
   <div class="row g-4">
 
     <!-- Columna izquierda: datos del pedido + menú -->
@@ -27,6 +28,7 @@
               <select class="form-select" name="tipo" id="tipo-pedido">
                 <option value="salon">🍽️ Salón</option>
                 <option value="para_llevar">🥡 Para llevar</option>
+                <option value="domicilio">🚚 Domicilio</option>
               </select>
             </div>
             <div class="col-md-4" id="campo-mesa">
@@ -42,6 +44,25 @@
               <label class="form-label fw-semibold">Observaciones</label>
               <input type="text" class="form-control" name="observaciones"
                      placeholder="Ej: cliente alérgico a nueces">
+            </div>
+          </div>
+          <div class="row g-3 mt-1" id="campos-domicilio" style="display:none;">
+            <div class="col-md-4">
+              <label class="form-label fw-semibold" for="cliente-id">Cliente</label>
+              <select class="form-select" name="cliente_id" id="cliente-id">
+                <option value="">— Seleccionar —</option>
+                {% for cliente in clientes %}
+                <option value="{{ cliente.id }}">{{ cliente.nombre }} ({{ cliente.email }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold" for="direccion">Dirección de entrega</label>
+              <input class="form-control" name="direccion" id="direccion" maxlength="255">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold" for="referencia">Referencia</label>
+              <input class="form-control" name="referencia" id="referencia" maxlength="255">
             </div>
           </div>
         </div>
@@ -109,10 +130,16 @@
   const items = {};  // { producto_id: { nombre, precio, cantidad, nota } }
 
   // Mostrar/ocultar campo mesa según tipo
-  document.getElementById('tipo-pedido').addEventListener('change', function () {
-    document.getElementById('campo-mesa').style.display =
-      this.value === 'salon' ? '' : 'none';
-  });
+  function actualizarTipoPedido() {
+    const tipo = document.getElementById('tipo-pedido').value;
+    document.getElementById('campo-mesa').style.display = tipo === 'salon' ? '' : 'none';
+    document.getElementById('campos-domicilio').style.display =
+      tipo === 'domicilio' ? '' : 'none';
+    document.getElementById('cliente-id').required = tipo === 'domicilio';
+    document.getElementById('direccion').required = tipo === 'domicilio';
+  }
+  document.getElementById('tipo-pedido').addEventListener('change', actualizarTipoPedido);
+  actualizarTipoPedido();
 
   // Clic en tarjeta de producto
   document.querySelectorAll('.producto-card').forEach(card => {
@@ -155,7 +182,7 @@
       row.className = 'border rounded p-2 mb-2 small';
       row.innerHTML = `
         <div class="d-flex justify-content-between align-items-center">
-          <span class="fw-semibold">${item.nombre}</span>
+          <span class="fw-semibold">${escapeHtml(item.nombre)}</span>
           <button type="button" class="btn btn-link btn-sm text-danger p-0"
                   onclick="eliminarItem('${id}')">
             <i class="bi bi-x-circle"></i>
@@ -171,7 +198,8 @@
         </div>
         <input type="text" class="form-control form-control-sm mt-1"
                placeholder="Nota (ej: sin cebolla)"
-               value="${item.nota}"
+               value="${escapeHtml(item.nota)}"
+               name="nota"
                oninput="items['${id}'].nota = this.value">
       `;
       lista.appendChild(row);
@@ -180,11 +208,16 @@
       oculto.innerHTML += `
         <input type="hidden" name="producto_id" value="${id}">
         <input type="hidden" name="cantidad"    value="${item.cantidad}">
-        <input type="hidden" name="nota"        value="${item.nota}">
       `;
     });
 
     document.getElementById('total-display').textContent = `$${total.toFixed(2)}`;
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
   }
 
   function cambiarCantidad(id, delta) {

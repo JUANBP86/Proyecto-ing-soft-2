@@ -1,5 +1,10 @@
 from ..extensions import db
-from datetime import datetime
+from decimal import Decimal
+from datetime import datetime, timezone
+
+
+def _utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class Pedido(db.Model):
@@ -18,8 +23,8 @@ class Pedido(db.Model):
     cliente_id    = db.Column(db.Integer, db.ForeignKey('clientes.id'), nullable=True)
     mesero_id     = db.Column(db.Integer, db.ForeignKey('meseros.id'), nullable=True)
 
-    created_at    = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at    = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at    = db.Column(db.DateTime, default=_utcnow)
+    updated_at    = db.Column(db.DateTime, default=_utcnow, onupdate=_utcnow)
 
     detalles      = db.relationship('DetallePedido', backref='pedido', lazy=True, cascade='all, delete-orphan')
     mesas_pedido  = db.relationship('PedidoMesa', back_populates='pedido', cascade='all, delete-orphan')
@@ -27,7 +32,10 @@ class Pedido(db.Model):
     pagos         = db.relationship('Pago', back_populates='pedido', cascade='all, delete-orphan')
 
     def calcular_total(self):
-        self.total = sum(float(d.subtotal) for d in self.detalles)
+        self.total = sum(
+            (Decimal(d.subtotal) for d in self.detalles),
+            Decimal('0.00')
+        ).quantize(Decimal('0.01'))
 
     def __repr__(self):
         return f'<Pedido #{self.id} [{self.estado}]>'

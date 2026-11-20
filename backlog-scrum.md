@@ -23,13 +23,13 @@ Permitir que un restaurante registre y controle sus pedidos de salón, para llev
 | ID | Requisito | Prioridad | Estado actual |
 |---|---|---|---|
 | RF-01 | El sistema debe permitir iniciar y cerrar sesión según el rol del usuario. | Must | Implementado |
-| RF-02 | El sistema debe restringir cada vista y operación según los permisos del rol. | Must | Parcial |
+| RF-02 | El sistema debe restringir cada vista y operación según los permisos del rol. | Must | Implementado |
 | RF-03 | El administrador debe crear usuarios con rol de administrador, mesero, cocina o cliente. | Must | Implementado |
 | RF-04 | El administrador debe consultar el listado de usuarios registrados. | Should | Implementado |
 | RF-05 | El administrador debe registrar productos con nombre, descripción, precio, categoría y disponibilidad. | Must | Implementado |
-| RF-06 | El administrador debe consultar el menú y activar o desactivar productos. | Must | Parcial |
+| RF-06 | El administrador debe consultar el menú y activar o desactivar productos. | Must | Implementado |
 | RF-07 | El administrador debe consultar las mesas, su capacidad y su estado. | Must | Implementado |
-| RF-08 | El mesero debe crear pedidos de salón, para llevar o a domicilio. | Must | Parcial |
+| RF-08 | El mesero debe crear pedidos de salón, para llevar o a domicilio. | Must | Implementado |
 | RF-09 | El mesero debe agregar uno o más productos, cantidades y notas a un pedido. | Must | Implementado |
 | RF-10 | El sistema debe calcular automáticamente el subtotal de cada detalle y el total del pedido. | Must | Implementado |
 | RF-11 | El sistema debe asociar los pedidos de salón con una mesa disponible y actualizar su estado. | Must | Implementado |
@@ -38,14 +38,14 @@ Permitir que un restaurante registre y controle sus pedidos de salón, para llev
 | RF-14 | El mesero debe consultar el detalle y el estado de sus pedidos activos. | Must | Implementado |
 | RF-15 | El mesero debe marcar como entregado un pedido que esté listo. | Must | Implementado |
 | RF-16 | El sistema debe liberar una mesa cuando no tenga otros pedidos activos asociados. | Must | Implementado |
-| RF-17 | El cliente debe registrarse y consultar los productos disponibles por categoría. | Should | Pendiente |
-| RF-18 | El cliente debe crear pedidos a domicilio con dirección y referencia de entrega. | Should | Pendiente |
-| RF-19 | El cliente o el mesero debe registrar el método y el estado del pago. | Must | Pendiente |
-| RF-20 | El cliente debe consultar el estado y el historial de sus pedidos. | Should | Pendiente |
+| RF-17 | El cliente debe registrarse y consultar los productos disponibles por categoría. | Should | Implementado |
+| RF-18 | El cliente debe crear pedidos a domicilio con dirección y referencia de entrega. | Should | Implementado |
+| RF-19 | El cliente o el mesero debe registrar el método y el estado del pago. | Must | Implementado (manual) |
+| RF-20 | El cliente debe consultar el estado y el historial de sus pedidos. | Should | Implementado |
 | RF-21 | El administrador debe consultar indicadores de pedidos totales, pedidos del día y pedidos activos. | Should | Implementado |
-| RF-22 | El sistema debe validar datos obligatorios, precios, cantidades positivas, estados y transiciones permitidas. | Must | Parcial |
+| RF-22 | El sistema debe validar datos obligatorios, precios, cantidades positivas, estados y transiciones permitidas. | Must | Implementado |
 | RF-23 | El sistema debe conservar fecha de creación y actualización de los pedidos. | Must | Implementado |
-| RF-24 | El sistema debe impedir el acceso a información o acciones no autorizadas. | Must | Parcial |
+| RF-24 | El sistema debe impedir el acceso a información o acciones no autorizadas. | Must | Implementado |
 
 ## 5. Historias de usuario
 
@@ -240,22 +240,24 @@ Permitir que un restaurante registre y controle sus pedidos de salón, para llev
 
 La prioridad sigue la escala **Must**, **Should** y **Could**. La estimación usa puntos de historia relativos: 1, 2, 3, 5 y 8.
 
+Esta tabla conserva el orden de planificación previo y no representa un cálculo de Wiegers. La matriz y los factores usados para la priorización cuantitativa, así como la estimación propuesta mediante Planning Poker, se documentan en [documentacion-arquitectura.md](documentacion-arquitectura.md).
+
 | Orden | ID | Ítem del backlog | Prioridad | Puntos | Estado |
 |---:|---|---|---|---:|---|
 | 1 | HU-01 | Inicio y cierre de sesión | Must | 3 | Implementado |
 | 2 | HU-02 | Administración de usuarios y roles | Must | 5 | Implementado |
-| 3 | HU-03 | Gestión de productos y disponibilidad | Must | 5 | Parcial |
+| 3 | HU-03 | Gestión de productos y disponibilidad | Must | 5 | Implementado |
 | 4 | HU-05 | Registro de pedidos | Must | 8 | Implementado |
 | 5 | HU-08 | Cola de cocina | Must | 5 | Implementado |
 | 6 | HU-09 | Estados de preparación | Must | 3 | Implementado |
 | 7 | HU-06 | Consulta de pedidos activos | Must | 3 | Implementado |
 | 8 | HU-07 | Entrega y liberación de mesas | Must | 3 | Implementado |
-| 9 | HU-14 | Validaciones y autorización | Must | 5 | Parcial |
-| 10 | HU-11 | Registro de pagos | Must | 8 | Pendiente |
+| 9 | HU-14 | Validaciones y autorización | Must | 5 | Implementado |
+| 10 | HU-11 | Registro de pagos | Must | 8 | Implementado (manual) |
 | 11 | HU-04 | Consulta y administración de mesas | Should | 3 | Parcial |
 | 12 | HU-13 | Indicadores administrativos | Should | 3 | Implementado |
-| 13 | HU-10 | Pedidos a domicilio | Should | 8 | Pendiente |
-| 14 | HU-12 | Historial del cliente | Should | 5 | Pendiente |
+| 13 | HU-10 | Pedidos a domicilio | Should | 8 | Implementado |
+| 14 | HU-12 | Historial del cliente | Should | 5 | Implementado |
 
 ## 7. Plan sugerido de sprints
 
@@ -306,7 +308,7 @@ Una historia se considera terminada cuando:
 ## 9. Riesgos y supuestos
 
 - Se asume que MySQL 8+ es el motor oficial y que la conexión se configura mediante `.env`.
-- Los pagos no deben considerarse realmente aprobados hasta definir si habrá integración con una pasarela externa o registro manual.
+- El pago se registra manualmente: queda pendiente hasta que un mesero o administrador confirme pagado o rechazado. No hay integración con una pasarela ni cobro electrónico.
 - Los pedidos a domicilio requieren decidir quién asigna el pedido a reparto y cómo se actualiza el estado `en_ruta`.
 - Debe definirse una política para cancelar pedidos y para modificar productos después de enviarlos a cocina.
 - Las pruebas de aceptación deben ejecutarse con al menos un usuario de cada rol.

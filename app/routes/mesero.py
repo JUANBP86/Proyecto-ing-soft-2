@@ -1,46 +1,72 @@
-from flask import Blueprint, render_template, redirect, url_for, flash, request
-from flask_login import login_required, current_user
+from functools import wraps
+from decimal import Decimal
+
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+from sqlalchemy import or_
+
 from ..extensions import db
+from ..models.administrador import Administrador
+from ..models.categoria import Categoria
+from ..models.cliente import Cliente
+from ..models.cocina import Cocina
+from ..models.domicilio import Domicilio
+from ..models.mesa import Mesa
+from ..models.mesero import Mesero
+from ..models.pago import Pago
 from ..models.pedido import Pedido
 from ..models.pedido_mesa import PedidoMesa
-from ..models.mesa import Mesa
 from ..models.producto import Producto
-from ..models.categoria import Categoria
-from ..models.detalle_pedido import DetallePedido
-from ..models.mesero import Mesero
-from ..models.administrador import Administrador
+from ..services.pedidos import OrderValidationError, build_order
 
 mesero_bp = Blueprint('mesero', __name__)
+METODOS_PAGO = {'efectivo', 'tarjeta', 'transferencia', 'qr'}
+ESTADOS_PAGO = {'pagado', 'rechazado'}
 
 
-def require_mesero(f):
-    """Decorador: solo permite acceso al rol mesero."""
-    from functools import wraps
-    @wraps(f)
+def require_mesero(view):
+    @wraps(view)
     def decorated(*args, **kwargs):
         if not isinstance(current_user, (Mesero, Administrador)):
             flash('Acceso no autorizado.', 'danger')
             return redirect(url_for('auth.dashboard'))
-        return f(*args, **kwargs)
+        return view(*args, **kwargs)
     return decorated
+
+
+def _pedido_visible(pedido_id):
+    consulta = Pedido.query.filter_by(id=pedido_id)
+    if isinstance(current_user, Mesero):
+        consulta = consulta.filter(or_(
+            Pedido.mesero_id == current_user.id,
+            (Pedido.mesero_id.is_(None) & (Pedido.tipo == 'domicilio'))
+        ))
+    return consulta.first_or_404()
+
+
+def _formulario_pedido():
+    return render_template(
+        'mesero/nuevo_pedido.html',
+        mesas=Mesa.query.filter_by(estado='disponible').order_by(Mesa.numero).all(),
+        categorias=Categoria.query.order_by(Categoria.nombre).all(),
+        productos=Producto.query.filter_by(disponible=True).order_by(Producto.nombre).all(),
+        clientes=Cliente.query.filter_by(activo=True).order_by(Cliente.nombre).all(),
+        metodos_pago=sorted(METODOS_PAGO)
+    )
 
 
 @mesero_bp.route('/')
 @login_required
 @require_mesero
 def index():
-    # Mostrar pedidos activos del mesero actual
-    if isinstance(current_user, Administrador):
-        # Admin ve todos los pedidos activos
-        pedidos_activos = Pedido.query.filter(
-            Pedido.estado.in_(['pendiente', 'en_preparacion', 'listo'])
-        ).order_by(Pedido.created_at.desc()).all()
-    else:
-        # Mesero ve solo sus pedidos
-        pedidos_activos = Pedido.query.filter(
+    estados_activos = ('pendiente', 'en_preparacion', 'listo')
+    consulta = Pedido.query.filter(Pedido.estado.in_(estados_activos))
+    if isinstance(current_user, Mesero):
+        consulta = consulta.filter(or_(
             Pedido.mesero_id == current_user.id,
-            Pedido.estado.in_(['pendiente', 'en_preparacion', 'listo'])
-        ).order_by(Pedido.created_at.desc()).all()
+            (Pedido.mesero_id.is_(None) & (Pedido.tipo == 'domicilio'))
+        ))
+    pedidos_activos = consulta.order_by(Pedido.created_at.desc()).all()
     return render_template('mesero/index.html', pedidos=pedidos_activos)
 
 
@@ -48,90 +74,157 @@ def index():
 @login_required
 @require_mesero
 def nuevo_pedido():
-    mesas      = Mesa.query.filter_by(estado='disponible').all()
-    categorias = Categoria.query.all()
-    productos  = Producto.query.filter_by(disponible=True).all()
+    if request.method == 'GET':
+        return _formulario_pedido()
 
-    if request.method == 'POST':
-        tipo          = request.form.get('tipo', 'salon')
-        mesa_id       = request.form.get('mesa_id') or None
-        observaciones = request.form.get('observaciones', '')
-        productos_ids = request.form.getlist('producto_id')
-        cantidades    = request.form.getlist('cantidad')
-        notas         = request.form.getlist('nota')
+    tipo = request.form.get('tipo', '')
+    if tipo not in {'salon', 'para_llevar', 'domicilio'}:
+        flash('Selecciona un tipo de pedido válido.', 'danger')
+        return _formulario_pedido()
 
-        if not productos_ids:
-            flash('Debe agregar al menos un producto al pedido.', 'warning')
-            return render_template('mesero/nuevo_pedido.html',
-                                   mesas=mesas, categorias=categorias, productos=productos)
+    pedido_fields = {
+        'mesero_id': current_user.id if isinstance(current_user, Mesero) else None,
+        'observaciones': request.form.get('observaciones', '').strip() or None
+    }
 
-        mesero_id = current_user.id if isinstance(current_user, Mesero) else None
-        pedido = Pedido(
-            tipo=tipo,
-            mesero_id=mesero_id,
-            observaciones=observaciones
+    mesa = None
+    if tipo == 'salon':
+        try:
+            mesa_id = int(request.form.get('mesa_id', ''))
+        except (TypeError, ValueError):
+            flash('Selecciona una mesa disponible.', 'danger')
+            return _formulario_pedido()
+        mesa = Mesa.query.filter_by(
+            id=mesa_id,
+            estado='disponible'
+        ).with_for_update().first()
+        if mesa is None:
+            flash('La mesa seleccionada ya no está disponible.', 'danger')
+            return _formulario_pedido()
+
+    cliente = None
+    if tipo == 'domicilio':
+        try:
+            cliente_id = int(request.form.get('cliente_id', ''))
+        except (TypeError, ValueError):
+            flash('Selecciona un cliente registrado para el domicilio.', 'danger')
+            return _formulario_pedido()
+        cliente = Cliente.query.filter_by(id=cliente_id, activo=True).first()
+        direccion = request.form.get('direccion', '').strip()
+        referencia = request.form.get('referencia', '').strip()
+        if cliente is None or not direccion or len(direccion) > 255 or len(referencia) > 255:
+            flash('Verifica el cliente y la dirección del domicilio.', 'danger')
+            return _formulario_pedido()
+        pedido_fields['cliente_id'] = cliente.id
+
+    try:
+        pedido = build_order(
+            tipo,
+            request.form.getlist('producto_id'),
+            request.form.getlist('cantidad'),
+            request.form.getlist('nota'),
+            **pedido_fields
         )
-        db.session.add(pedido)
-        db.session.flush()  # obtenemos el id antes del commit
+    except OrderValidationError as error:
+        flash(str(error), 'danger')
+        return _formulario_pedido()
 
-        for pid, cant, nota in zip(productos_ids, cantidades, notas):
-            producto = Producto.query.get(int(pid))
-            if producto:
-                detalle = DetallePedido(
-                    pedido_id=pedido.id,
-                    producto_id=producto.id,
-                    cantidad=int(cant),
-                    precio_unit=producto.precio,
-                    subtotal=producto.precio * int(cant),
-                    nota=nota
-                )
-                db.session.add(detalle)
+    if mesa is not None:
+        pedido.mesas_pedido.append(PedidoMesa(mesa=mesa))
+        mesa.estado = 'ocupada'
+    if cliente is not None:
+        pedido.domicilio = Domicilio(
+            cliente_id=cliente.id,
+            direccion=direccion,
+            referencia=referencia or None
+        )
 
-        # Asociar mesa(s) si es pedido en salón
-        if tipo == 'salon' and mesa_id:
-            mesa = Mesa.query.get(int(mesa_id))
-            if mesa:
-                pedido_mesa = PedidoMesa(pedido_id=pedido.id, mesa_id=mesa.id)
-                db.session.add(pedido_mesa)
-                mesa.estado = 'ocupada'
-
-        pedido.calcular_total()
-        db.session.commit()
-        flash(f'Pedido #{pedido.id} creado exitosamente.', 'success')
-        return redirect(url_for('mesero.index'))
-
-    return render_template('mesero/nuevo_pedido.html',
-                           mesas=mesas, categorias=categorias, productos=productos)
+    db.session.add(pedido)
+    db.session.commit()
+    flash(f'Pedido #{pedido.id} creado exitosamente.', 'success')
+    return redirect(url_for('mesero.index'))
 
 
 @mesero_bp.route('/pedido/<int:pedido_id>')
 @login_required
 @require_mesero
 def ver_pedido(pedido_id):
-    pedido = Pedido.query.get_or_404(pedido_id)
-    return render_template('mesero/ver_pedido.html', pedido=pedido)
+    pedido = _pedido_visible(pedido_id)
+    return render_template(
+        'mesero/ver_pedido.html',
+        pedido=pedido,
+        metodos_pago=sorted(METODOS_PAGO)
+    )
+
+
+@mesero_bp.route('/pedido/<int:pedido_id>/domicilio/en-ruta', methods=['POST'])
+@login_required
+@require_mesero
+def marcar_en_ruta(pedido_id):
+    pedido = _pedido_visible(pedido_id)
+    if (pedido.tipo != 'domicilio' or pedido.estado != 'listo'
+            or pedido.domicilio is None or pedido.domicilio.estado != 'pendiente'):
+        flash('El domicilio debe estar listo y pendiente para salir a ruta.', 'warning')
+    else:
+        pedido.domicilio.estado = 'en_ruta'
+        if isinstance(current_user, Mesero) and pedido.mesero_id is None:
+            pedido.mesero_id = current_user.id
+        db.session.commit()
+        flash(f'El domicilio del pedido #{pedido.id} está en ruta.', 'success')
+    return redirect(url_for('mesero.index'))
 
 
 @mesero_bp.route('/pedido/<int:pedido_id>/entregar', methods=['POST'])
 @login_required
 @require_mesero
 def entregar_pedido(pedido_id):
-    pedido = Pedido.query.get_or_404(pedido_id)
-    if pedido.estado == 'listo':
+    pedido = _pedido_visible(pedido_id)
+    if pedido.estado != 'listo':
+        flash('El pedido aún no está listo para entregar.', 'warning')
+    else:
         pedido.estado = 'entregado'
-        # Liberar mesas asociadas solo si no hay otros pedidos activos
-        for pm in pedido.mesas_pedido:
-            mesa = pm.mesa
-            # Verificar si hay otros pedidos activos en esta mesa
+        if pedido.domicilio is not None:
+            pedido.domicilio.estado = 'entregado'
+        if isinstance(current_user, Mesero) and pedido.mesero_id is None:
+            pedido.mesero_id = current_user.id
+        for pedido_mesa in pedido.mesas_pedido:
+            mesa = pedido_mesa.mesa
             otros_activos = Pedido.query.join(PedidoMesa).filter(
                 PedidoMesa.mesa_id == mesa.id,
                 Pedido.id != pedido.id,
-                Pedido.estado.in_(['pendiente', 'en_preparacion', 'listo'])
+                Pedido.estado.in_(('pendiente', 'en_preparacion', 'listo'))
             ).count()
             if otros_activos == 0:
                 mesa.estado = 'disponible'
         db.session.commit()
         flash(f'Pedido #{pedido.id} marcado como entregado.', 'success')
-    else:
-        flash('El pedido aún no está listo para entregar.', 'warning')
     return redirect(url_for('mesero.index'))
+
+
+@mesero_bp.route('/pedido/<int:pedido_id>/pago', methods=['POST'])
+@login_required
+@require_mesero
+def actualizar_pago(pedido_id):
+    pedido = _pedido_visible(pedido_id)
+    metodo = request.form.get('metodo', '')
+    estado = request.form.get('estado', '')
+    if metodo not in METODOS_PAGO or estado not in ESTADOS_PAGO:
+        flash('Selecciona un método y un estado de pago válidos.', 'danger')
+    elif Decimal(pedido.total or 0) <= 0:
+        flash('No se puede registrar un pago para un pedido sin total.', 'danger')
+    elif any(pago.estado == 'pagado' for pago in pedido.pagos):
+        flash('El pedido ya tiene un pago confirmado.', 'warning')
+    else:
+        pago_pendiente = next(
+            (pago for pago in pedido.pagos if pago.estado == 'pendiente'),
+            None
+        )
+        if pago_pendiente is None:
+            pago_pendiente = Pago(pedido_id=pedido.id)
+            db.session.add(pago_pendiente)
+        pago_pendiente.metodo = metodo
+        pago_pendiente.monto = pedido.total
+        pago_pendiente.estado = estado
+        db.session.commit()
+        flash(f'Pago del pedido #{pedido.id} actualizado a {estado}.', 'success')
+    return redirect(url_for('mesero.ver_pedido', pedido_id=pedido.id))

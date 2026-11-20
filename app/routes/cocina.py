@@ -34,7 +34,7 @@ def index():
 @login_required
 @require_cocina
 def cambiar_estado(pedido_id):
-    pedido     = Pedido.query.get_or_404(pedido_id)
+    pedido = db.get_or_404(Pedido, pedido_id)
     nuevo_estado = request.form.get('estado')
 
     transiciones_validas = {

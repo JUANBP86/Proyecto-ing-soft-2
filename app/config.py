@@ -5,7 +5,7 @@ load_dotenv()
 
 
 class Config:
-    SECRET_KEY = os.getenv('SECRET_KEY', 'clave-secreta-cambiar-en-produccion')
+    SECRET_KEY = os.getenv('SECRET_KEY', 'clave-local-solo-desarrollo-cambiar')
 
     # Configuración MySQL
     MYSQL_HOST     = os.getenv('MYSQL_HOST', 'localhost')

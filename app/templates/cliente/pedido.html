@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block title %}Pedido #{{ pedido.id }} — PoliRestaurante{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="fw-bold">Pedido #{{ pedido.id }}</h4>
+  <a class="btn btn-outline-secondary" href="{{ url_for('cliente.pedidos') }}">Volver al historial</a>
+</div>
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold">Seguimiento</div>
+      <div class="card-body">
+        <p><strong>Estado:</strong> <span class="badge badge-{{ pedido.estado }}">{{ pedido.estado.replace('_', ' ') }}</span></p>
+        <p><strong>Fecha:</strong> {{ pedido.created_at.strftime('%d/%m/%Y %H:%M') }}</p>
+        <p><strong>Total:</strong> ${{ "%.2f"|format(pedido.total) }}</p>
+        <p><strong>Dirección:</strong> {{ pedido.domicilio.direccion }}</p>
+        {% if pedido.domicilio.referencia %}
+        <p><strong>Referencia:</strong> {{ pedido.domicilio.referencia }}</p>
+        {% endif %}
+        <p><strong>Entrega:</strong> {{ pedido.domicilio.estado.replace('_', ' ') }}</p>
+        {% if pedido.observaciones %}
+        <p><strong>Observaciones:</strong> {{ pedido.observaciones }}</p>
+        {% endif %}
+      </div>
+    </div>
+    <div class="card shadow-sm mt-3">
+      <div class="card-header fw-semibold">Pago</div>
+      <div class="card-body">
+        {% for pago in pedido.pagos %}
+        <p class="mb-1">{{ pago.metodo|capitalize }} — ${{ "%.2f"|format(pago.monto) }}
+          <span class="badge bg-secondary">{{ pago.estado }}</span>
+        </p>
+        {% else %}
+        <p class="text-muted mb-0">No hay pagos registrados.</p>
+        {% endfor %}
+        <p class="form-text mb-0">El pago se confirma manualmente por el restaurante. No se realiza un cobro electrónico.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold">Productos</div>
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead><tr><th>Producto</th><th>Cantidad</th><th>Subtotal</th></tr></thead>
+          <tbody>
+            {% for detalle in pedido.detalles %}
+            <tr>
+              <td>{{ detalle.producto.nombre }}
+                {% if detalle.nota %}<small class="d-block text-muted">{{ detalle.nota }}</small>{% endif %}
+              </td>
+              <td>{{ detalle.cantidad }}</td>
+              <td>${{ "%.2f"|format(detalle.subtotal) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot><tr class="fw-bold"><td colspan="2" class="text-end">Total</td>
+            <td>${{ "%.2f"|format(pedido.total) }}</td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

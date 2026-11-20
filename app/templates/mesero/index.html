@@ -22,11 +22,17 @@
         <p class="mb-1">
           <i class="bi bi-tag"></i>
           <strong>Tipo:</strong>
-          {{ 'Salón' if pedido.tipo == 'salon' else 'Para llevar' }}
-          {% if pedido.mesa %}
-            — Mesa {{ pedido.mesa.numero }}
+          {{ {'salon': 'Salón', 'para_llevar': 'Para llevar', 'domicilio': 'Domicilio'}[pedido.tipo] }}
+          {% if pedido.mesas_pedido %}
+            — Mesa {{ pedido.mesas_pedido[0].mesa.numero }}
           {% endif %}
         </p>
+        {% if pedido.cliente %}
+        <p class="mb-1"><strong>Cliente:</strong> {{ pedido.cliente.nombre }}</p>
+        {% endif %}
+        {% if pedido.domicilio %}
+        <p class="mb-1"><strong>Entrega:</strong> {{ pedido.domicilio.estado.replace('_', ' ') }}</p>
+        {% endif %}
         <p class="mb-1">
           <i class="bi bi-clock"></i>
           <strong>Hora:</strong> {{ pedido.created_at.strftime('%H:%M') }}
@@ -49,9 +55,16 @@
         <form method="POST"
               action="{{ url_for('mesero.entregar_pedido', pedido_id=pedido.id) }}"
               class="flex-fill">
+          {% include '_csrf.html' %}
           <button type="submit" class="btn btn-success btn-sm w-100">
             <i class="bi bi-check2-circle"></i> Entregar
           </button>
+        </form>
+        {% endif %}
+        {% if pedido.estado == 'listo' and pedido.domicilio and pedido.domicilio.estado == 'pendiente' %}
+        <form method="POST" action="{{ url_for('mesero.marcar_en_ruta', pedido_id=pedido.id) }}">
+          {% include '_csrf.html' %}
+          <button type="submit" class="btn btn-primary btn-sm">Marcar en ruta</button>
         </form>
         {% endif %}
       </div>

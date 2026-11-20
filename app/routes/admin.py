@@ -1,5 +1,6 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_required, current_user
+from decimal import Decimal, InvalidOperation
 from ..extensions import db
 from ..models.administrador import Administrador
 from ..models.mesero import Mesero
@@ -58,7 +59,7 @@ def usuarios():
 def nuevo_usuario():
     if request.method == 'POST':
         nombre   = request.form.get('nombre', '').strip()
-        email    = request.form.get('email', '').strip()
+        email    = request.form.get('email', '').strip().lower()
         password = request.form.get('password', '')
         rol      = request.form.get('rol')
 
@@ -70,18 +71,25 @@ def nuevo_usuario():
         }
 
         modelo = modelos.get(rol)
-        if modelo and modelo.query.filter_by(email=email).first():
+        usuarios = (Administrador, Mesero, Cocina, Cliente)
+        if not nombre or len(nombre) > 100:
+            flash('Ingresa un nombre válido (máximo 100 caracteres).', 'danger')
+        elif '@' not in email or len(email) > 120 or any(c.isspace() for c in email):
+            flash('Ingresa un correo electrónico válido.', 'danger')
+        elif any(usuario.query.filter_by(email=email).first() for usuario in usuarios):
             flash('Ya existe un usuario con ese email.', 'danger')
         else:
             if modelo is None:
                 flash('Rol inválido.', 'danger')
-                return render_template('admin/nuevo_usuario.html')
-            u = modelo(nombre=nombre, email=email)
-            u.set_password(password)
-            db.session.add(u)
-            db.session.commit()
-            flash('Usuario creado correctamente.', 'success')
-            return redirect(url_for('admin.usuarios'))
+            elif len(password) < 8:
+                flash('La contraseña debe tener al menos 8 caracteres.', 'danger')
+            else:
+                u = modelo(nombre=nombre, email=email)
+                u.set_password(password)
+                db.session.add(u)
+                db.session.commit()
+                flash('Usuario creado correctamente.', 'success')
+                return redirect(url_for('admin.usuarios'))
 
     return render_template('admin/nuevo_usuario.html')
 
@@ -102,20 +110,53 @@ def nuevo_producto():
     categorias = Categoria.query.all()
     if request.method == 'POST':
         nombre       = request.form.get('nombre', '').strip()
-        descripcion  = request.form.get('descripcion', '')
-        precio       = request.form.get('precio')
-        categoria_id = request.form.get('categoria_id')
+        descripcion  = request.form.get('descripcion', '').strip()
+        precio_texto = request.form.get('precio', '')
+        categoria_texto = request.form.get('categoria_id', '')
         disponible   = request.form.get('disponible') == 'on'
 
-        p = Producto(nombre=nombre, descripcion=descripcion,
-                     precio=precio, categoria_id=categoria_id,
-                     disponible=disponible)
-        db.session.add(p)
-        db.session.commit()
-        flash('Producto agregado.', 'success')
-        return redirect(url_for('admin.productos'))
+        try:
+            precio = Decimal(precio_texto)
+            categoria_id = int(categoria_texto)
+        except (InvalidOperation, TypeError, ValueError):
+            flash('Ingresa un precio y una categoría válidos.', 'danger')
+        else:
+            categoria = db.session.get(Categoria, categoria_id)
+            if not nombre or len(nombre) > 120:
+                flash('Ingresa un nombre válido (máximo 120 caracteres).', 'danger')
+            elif len(descripcion) > 255:
+                flash('La descripción no puede superar 255 caracteres.', 'danger')
+            elif (not precio.is_finite() or precio <= 0
+                  or precio >= Decimal('100000000')
+                  or precio != precio.quantize(Decimal('0.01'))):
+                flash('El precio debe ser mayor que cero y tener máximo dos decimales.', 'danger')
+            elif categoria is None:
+                flash('Selecciona una categoría existente.', 'danger')
+            else:
+                p = Producto(nombre=nombre, descripcion=descripcion or None,
+                             precio=precio, categoria_id=categoria.id,
+                             disponible=disponible)
+                db.session.add(p)
+                db.session.commit()
+                flash('Producto agregado.', 'success')
+                return redirect(url_for('admin.productos'))
 
     return render_template('admin/nuevo_producto.html', categorias=categorias)
+
+
+@admin_bp.route('/productos/<int:producto_id>/disponibilidad', methods=['POST'])
+@login_required
+@require_admin
+def alternar_disponibilidad(producto_id):
+    producto = db.get_or_404(Producto, producto_id)
+    producto.disponible = not producto.disponible
+    db.session.commit()
+    flash(
+        f'Producto {producto.nombre}: '
+        f'{"disponible" if producto.disponible else "no disponible"}.',
+        'success'
+    )
+    return redirect(url_for('admin.productos'))
 
 
 # ── Mesas ─────────────────────────────────────────────────

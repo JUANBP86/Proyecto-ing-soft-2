@@ -1,7 +1,11 @@
 from ..extensions import db, login_manager
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
-from datetime import datetime
+from datetime import datetime, timezone
+
+
+def _utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class Usuario(UserMixin, db.Model):
@@ -12,7 +16,7 @@ class Usuario(UserMixin, db.Model):
     email      = db.Column(db.String(120), unique=True, nullable=False)
     password   = db.Column(db.String(255), nullable=False)
     activo     = db.Column(db.Boolean, default=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=_utcnow)
 
     @property
     def rol(self):
@@ -30,6 +34,9 @@ class Usuario(UserMixin, db.Model):
     def check_password(self, password):
         return check_password_hash(self.password, password)
 
+    def get_id(self):
+        return f'{self.rol}:{self.id}'
+
     def __repr__(self):
         return f'<Usuario {self.nombre} ({self.rol})>'
 
@@ -41,8 +48,17 @@ def load_user(user_id):
     from .cocina import Cocina
     from .administrador import Administrador
 
-    for model in (Cliente, Mesero, Cocina, Administrador):
-        user = model.query.get(int(user_id))
-        if user:
-            return user
-    return None
+    modelos = {
+        'cliente': Cliente,
+        'mesero': Mesero,
+        'cocina': Cocina,
+        'admin': Administrador,
+    }
+    try:
+        rol, identificador = user_id.split(':', 1)
+        modelo = modelos.get(rol)
+        if modelo is None:
+            return None
+        return modelo.query.filter_by(id=int(identificador), activo=True).first()
+    except (AttributeError, ValueError):
+        return None

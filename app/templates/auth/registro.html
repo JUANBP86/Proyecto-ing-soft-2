@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Crear cuenta — PoliRestaurante{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+  <div class="col-sm-10 col-md-7 col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h4 class="fw-bold mb-3">Crear cuenta de cliente</h4>
+        <form method="POST">
+          {% include '_csrf.html' %}
+          <div class="mb-3">
+            <label for="nombre" class="form-label">Nombre completo</label>
+            <input id="nombre" class="form-control" name="nombre" maxlength="100" required>
+          </div>
+          <div class="mb-3">
+            <label for="email" class="form-label">Correo electrónico</label>
+            <input id="email" type="email" class="form-control" name="email" maxlength="120" required>
+          </div>
+          <div class="mb-3">
+            <label for="telefono" class="form-label">Teléfono (opcional)</label>
+            <input id="telefono" class="form-control" name="telefono" maxlength="30">
+          </div>
+          <div class="mb-3">
+            <label for="password" class="form-label">Contraseña</label>
+            <input id="password" type="password" class="form-control" name="password"
+                   minlength="8" required>
+          </div>
+          <button class="btn btn-warning w-100 fw-semibold" type="submit">Crear cuenta</button>
+        </form>
+        <p class="small text-center mt-3 mb-0">
+          ¿Ya tienes cuenta? <a href="{{ url_for('auth.login') }}">Inicia sesión</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

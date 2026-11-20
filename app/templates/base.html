@@ -42,6 +42,11 @@
       <i class="bi bi-box-arrow-right"></i> Salir
     </a>
   </div>
+  {% else %}
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-sm">Ingresar</a>
+    <a href="{{ url_for('auth.registro') }}" class="btn btn-warning btn-sm">Crear cuenta</a>
+  </div>
   {% endif %}
 </nav>
 
@@ -99,6 +104,22 @@
         <li class="nav-item">
           <a class="nav-link" href="{{ url_for('admin.mesas') }}">
             <i class="bi bi-grid-3x3"></i> Mesas
+          </a>
+        </li>
+      </ul>
+      {% endif %}
+
+      {% if current_user.rol == 'cliente' %}
+      <p class="text-muted text-uppercase small px-3 mb-1">Mi cuenta</p>
+      <ul class="nav flex-column">
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('cliente.menu') }}">
+            <i class="bi bi-card-list"></i> Menú y pedir
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('cliente.pedidos') }}">
+            <i class="bi bi-clock-history"></i> Mis pedidos
           </a>
         </li>
       </ul>

@@ -21,11 +21,23 @@
             {{ pedido.estado.replace('_', ' ') }}
           </span>
         </p>
-        <p><strong>Tipo:</strong> {{ 'Salón' if pedido.tipo == 'salon' else 'Para llevar' }}</p>
-        {% if pedido.mesa %}
-        <p><strong>Mesa:</strong> {{ pedido.mesa.numero }}</p>
+        <p><strong>Tipo:</strong>
+          {{ {'salon': 'Salón', 'para_llevar': 'Para llevar', 'domicilio': 'Domicilio'}[pedido.tipo] }}
+        </p>
+        {% for relacion in pedido.mesas_pedido %}
+        <p><strong>Mesa:</strong> {{ relacion.mesa.numero }}</p>
+        {% endfor %}
+        <p><strong>Mesero:</strong> {{ pedido.mesero.nombre if pedido.mesero else 'Sin asignar' }}</p>
+        {% if pedido.cliente %}
+        <p><strong>Cliente:</strong> {{ pedido.cliente.nombre }}</p>
         {% endif %}
-        <p><strong>Mesero:</strong> {{ pedido.mesero.nombre }}</p>
+        {% if pedido.domicilio %}
+        <p><strong>Dirección:</strong> {{ pedido.domicilio.direccion }}</p>
+        {% if pedido.domicilio.referencia %}
+        <p><strong>Referencia:</strong> {{ pedido.domicilio.referencia }}</p>
+        {% endif %}
+        <p><strong>Estado del domicilio:</strong> {{ pedido.domicilio.estado.replace('_', ' ') }}</p>
+        {% endif %}
         <p><strong>Hora:</strong> {{ pedido.created_at.strftime('%d/%m/%Y %H:%M') }}</p>
         {% if pedido.observaciones %}
         <p><strong>Observaciones:</strong> {{ pedido.observaciones }}</p>
@@ -76,11 +88,60 @@
     <form method="POST"
           action="{{ url_for('mesero.entregar_pedido', pedido_id=pedido.id) }}"
           class="mt-3">
+      {% include '_csrf.html' %}
       <button type="submit" class="btn btn-success w-100">
         <i class="bi bi-check2-circle"></i> Marcar como entregado
       </button>
     </form>
     {% endif %}
+
+    {% if pedido.estado == 'listo' and pedido.domicilio and pedido.domicilio.estado == 'pendiente' %}
+    <form method="POST"
+          action="{{ url_for('mesero.marcar_en_ruta', pedido_id=pedido.id) }}"
+          class="mt-2">
+      {% include '_csrf.html' %}
+      <button type="submit" class="btn btn-primary w-100">Marcar domicilio en ruta</button>
+    </form>
+    {% endif %}
+
+    <div class="card shadow-sm mt-3">
+      <div class="card-header fw-semibold">Pagos</div>
+      <div class="card-body">
+        {% for pago in pedido.pagos %}
+        <p class="mb-1">
+          {{ pago.metodo|capitalize }} — ${{ "%.2f"|format(pago.monto) }}
+          <span class="badge bg-secondary">{{ pago.estado }}</span>
+        </p>
+        {% else %}
+        <p class="text-muted">No hay pagos registrados.</p>
+        {% endfor %}
+        {% if pedido.pagos|selectattr('estado', 'equalto', 'pagado')|list|length == 0 and pedido.total > 0 %}
+        <form method="POST" action="{{ url_for('mesero.actualizar_pago', pedido_id=pedido.id) }}">
+          {% include '_csrf.html' %}
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="form-label" for="metodo-pago">Método</label>
+              <select id="metodo-pago" name="metodo" class="form-select" required>
+                {% for metodo in metodos_pago %}
+                <option value="{{ metodo }}">{{ metodo|capitalize }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label" for="estado-pago">Resultado</label>
+              <select id="estado-pago" name="estado" class="form-select" required>
+                <option value="pagado">Pagado</option>
+                <option value="rechazado">Rechazado</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <button class="btn btn-warning w-100" type="submit">Registrar pago de ${{ "%.2f"|format(pedido.total) }}</button>
+            </div>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
   </div>
 </div>
 {% endblock %}
