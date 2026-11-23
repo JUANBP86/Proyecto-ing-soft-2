@@ -204,6 +204,27 @@
     h4.fw-bold i { color: var(--primary); margin-right: 6px; }
     /* INPUT GROUP */
     .input-group-text { border-radius: 8px 0 0 8px; }
+    /* Sidebar responsive */
+    @media (max-width: 767.98px) {
+      .sidebar-desktop { display: none !important; }
+      .main-content { padding: 1rem; }
+    }
+    @media (min-width: 768px) {
+      #sidebarOffcanvas { display: none !important; }
+    }
+    /* Table responsive touch */
+    .table-responsive { -webkit-overflow-scrolling: touch; }
+    /* Minimum touch targets */
+    .nav-link, .btn { min-height: 44px; }
+    /* Truncate long text in mobile navbar */
+    .text-truncate-mobile {
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      display: inline-block;
+      vertical-align: middle;
+    }
   </style>
   {% block extra_css %}{% endblock %}
 </head>
@@ -211,18 +232,25 @@
 
 <!-- Navbar -->
 <nav class="navbar navbar-dark px-3">
-  <span class="navbar-brand">
-    <i class="bi bi-shop"></i> PoliRestaurante
-  </span>
+  <div class="d-flex align-items-center">
+    {% if current_user.is_authenticated %}
+    <button class="btn btn-outline-light btn-sm d-md-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarOffcanvas" aria-controls="sidebarOffcanvas">
+      <i class="bi bi-list fs-5"></i>
+    </button>
+    {% endif %}
+    <span class="navbar-brand">
+      <i class="bi bi-shop"></i> PoliRestaurante
+    </span>
+  </div>
   {% if current_user.is_authenticated %}
   <div class="d-flex align-items-center gap-3">
-    <span class="text-white-50 small">
+    <span class="text-white-50 small d-none d-sm-inline">
       <i class="bi bi-person-circle"></i>
-      {{ current_user.nombre }}
+      <span class="text-truncate-mobile">{{ current_user.nombre }}</span>
       <span class="badge bg-secondary ms-1">{{ current_user.rol }}</span>
     </span>
     <a href="{{ url_for('auth.logout') }}" class="btn-logout">
-      <i class="bi bi-box-arrow-right"></i> Salir
+      <i class="bi bi-box-arrow-right"></i> <span class="d-none d-sm-inline">Salir</span>
     </a>
   </div>
   {% else %}
@@ -233,12 +261,97 @@
   {% endif %}
 </nav>
 
+{% if current_user.is_authenticated %}
+<!-- Mobile offcanvas sidebar -->
+<div class="offcanvas offcanvas-start" tabindex="-1" id="sidebarOffcanvas" style="background: var(--sidebar-bg, #1E2A3A); width: 260px;">
+  <div class="offcanvas-header">
+    <h5 class="offcanvas-title text-white"><i class="bi bi-shop"></i> PoliRestaurante</h5>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  <div class="offcanvas-body p-0 pt-2">
+    {% if current_user.rol == 'mesero' or current_user.rol == 'admin' %}
+    <p class="section-label">Mesero</p>
+    <ul class="nav flex-column mb-3">
+      <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('mesero.index') }}">
+          <i class="bi bi-list-check"></i> Mis pedidos
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('mesero.nuevo_pedido') }}">
+          <i class="bi bi-plus-circle"></i> Nuevo pedido
+        </a>
+      </li>
+    </ul>
+    {% endif %}
+
+    {% if current_user.rol == 'cocina' or current_user.rol == 'admin' %}
+    <p class="section-label">Cocina</p>
+    <ul class="nav flex-column mb-3">
+      <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('cocina.index') }}">
+          <i class="bi bi-fire"></i> Cola de pedidos
+        </a>
+      </li>
+    </ul>
+    {% endif %}
+
+    {% if current_user.rol == 'admin' %}
+    <p class="section-label">Administración</p>
+    <ul class="nav flex-column">
+      <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('admin.index') }}">
+          <i class="bi bi-speedometer2"></i> Dashboard
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('admin.usuarios') }}">
+          <i class="bi bi-people"></i> Usuarios
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('admin.productos') }}">
+          <i class="bi bi-basket"></i> Productos
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('admin.mesas') }}">
+          <i class="bi bi-grid-3x3"></i> Mesas
+        </a>
+      </li>
+    </ul>
+    {% endif %}
+
+    {% if current_user.rol == 'cliente' %}
+    <p class="section-label">Mi cuenta</p>
+    <ul class="nav flex-column">
+      <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('cliente.menu') }}">
+          <i class="bi bi-card-list"></i> Menú y pedir
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('cliente.pedidos') }}">
+          <i class="bi bi-clock-history"></i> Mis pedidos
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('cliente.direcciones') }}">
+          <i class="bi bi-geo-alt"></i> Mis direcciones
+        </a>
+      </li>
+    </ul>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
 <div class="container-fluid">
   <div class="row">
 
     {% if current_user.is_authenticated %}
-    <!-- Sidebar -->
-    <nav class="col-md-2 sidebar py-3">
+    <!-- Desktop Sidebar -->
+    <nav class="col-md-2 sidebar sidebar-desktop d-none d-md-block py-3">
       {% if current_user.rol == 'mesero' or current_user.rol == 'admin' %}
       <p class="section-label">Mesero</p>
       <ul class="nav flex-column mb-3">
@@ -316,12 +429,12 @@
     {% endif %}
 
     <!-- Contenido principal -->
-    <main class="col py-4 px-0">
+    <main class="col-12 col-md-10 main-content py-4 px-3">
       <!-- Mensajes flash -->
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
           {% for category, message in messages %}
-            <div class="alert alert-{{ category }} alert-dismissible fade show mx-4" role="alert">
+            <div class="alert alert-{{ category }} alert-dismissible fade show mx-1 mb-3" role="alert">
               {% if category == 'success' %}<i class="bi bi-check-circle-fill"></i>{% endif %}
               {% if category == 'danger' %}<i class="bi bi-x-circle-fill"></i>{% endif %}
               {% if category == 'warning' %}<i class="bi bi-exclamation-triangle-fill"></i>{% endif %}

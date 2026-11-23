@@ -70,7 +70,7 @@
       <h6 class="categoria-title">{{ categoria.nombre }}</h6>
       <div class="row g-3">
         {% for producto in productos_categoria %}
-        <div class="col-sm-6 col-xl-4">
+        <div class="col-12 col-sm-6 col-xl-4">
           <button type="button" class="card producto-card text-start h-100 w-100"
                   data-id="{{ producto.id }}" data-nombre="{{ producto.nombre }}"
                   data-precio="{{ producto.precio }}">

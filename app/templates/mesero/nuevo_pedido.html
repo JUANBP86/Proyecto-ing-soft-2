@@ -21,7 +21,7 @@
   <div class="row g-4">
 
     <!-- Columna izquierda: datos del pedido + menú -->
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-7">
 
       <!-- Tipo y mesa -->
       <div class="card mb-3 shadow-sm">
@@ -79,7 +79,7 @@
       <h6 class="categoria-label">{{ categoria.nombre }}</h6>
       <div class="row g-2 mb-4">
         {% for p in prods %}
-        <div class="col-sm-6 col-md-4">
+        <div class="col-12 col-sm-6 col-md-4">
           <div class="card producto-card h-100 shadow-sm"
                data-id="{{ p.id }}" data-nombre="{{ p.nombre }}" data-precio="{{ p.precio }}">
             <div class="card-body p-3">
@@ -96,7 +96,7 @@
     </div>
 
     <!-- Columna derecha: resumen del pedido -->
-    <div class="col-lg-4">
+    <div class="col-12 col-lg-5">
       <div class="card shadow-sm sticky-top resumen-card" style="top: 70px;">
         <div class="card-header fw-bold">
           <i class="bi bi-cart3"></i> Resumen del pedido
