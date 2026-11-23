@@ -7,6 +7,7 @@ from ..models.administrador import Administrador
 from ..models.mesero import Mesero
 from ..models.cocina import Cocina
 from ..models.cliente import Cliente
+from ..models.direccion_cliente import DireccionCliente
 
 auth_bp = Blueprint('auth', __name__)
 USER_MODELS = (Administrador, Mesero, Cocina, Cliente)
@@ -51,6 +52,8 @@ def registro():
         nombre = request.form.get('nombre', '').strip()
         email = request.form.get('email', '').strip().lower()
         telefono = request.form.get('telefono', '').strip()
+        direccion = request.form.get('direccion', '').strip()
+        referencia = request.form.get('referencia', '').strip()
         password = request.form.get('password', '')
 
         if not nombre or len(nombre) > 100:
@@ -63,6 +66,13 @@ def registro():
             flash('La contraseña debe tener al menos 8 caracteres.', 'danger')
         elif len(telefono) > 30:
             flash('El teléfono no puede superar 30 caracteres.', 'danger')
+        elif not direccion or len(direccion) > 255:
+            flash(
+                'Ingresa una dirección de residencia válida (máximo 255 caracteres).',
+                'danger'
+            )
+        elif len(referencia) > 255:
+            flash('La referencia no puede superar 255 caracteres.', 'danger')
         else:
             cliente = Cliente(
                 nombre=nombre,
@@ -70,6 +80,10 @@ def registro():
                 telefono=telefono or None
             )
             cliente.set_password(password)
+            cliente.direcciones.append(DireccionCliente(
+                direccion=direccion,
+                referencia=referencia or None
+            ))
             db.session.add(cliente)
             db.session.commit()
             login_user(cliente)

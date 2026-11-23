@@ -1,4 +1,4 @@
-# Diagrama relacional del proyecto
+# Diagrama relacional del proyecto (PostgreSQL 14+)
 
 ```mermaid
 erDiagram
@@ -54,7 +54,7 @@ erDiagram
         int id PK
         int numero
         int capacidad
-        enum estado
+        varchar estado
     }
 
     CATEGORIAS {
@@ -74,8 +74,8 @@ erDiagram
 
     PEDIDOS {
         int id PK
-        enum tipo
-        enum estado
+        varchar tipo
+        varchar estado
         text observaciones
         decimal total
         int cliente_id FK
@@ -108,7 +108,7 @@ erDiagram
         varchar direccion_entrega
         varchar barrio
         decimal costo_envio
-        enum estado
+        varchar estado
         datetime fecha_hora_entrega
     }
 
@@ -116,8 +116,8 @@ erDiagram
         int id PK
         int pedido_id FK
         decimal monto
-        enum tipo_pago
-        enum estado_pago
+        varchar metodo
+        varchar estado
         varchar referencia
         datetime fecha_hora
     }

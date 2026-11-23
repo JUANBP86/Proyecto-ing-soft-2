@@ -8,6 +8,8 @@ from app.models.administrador import Administrador
 from app.models.categoria import Categoria
 from app.models.cliente import Cliente
 from app.models.cocina import Cocina
+from app.models.direccion_cliente import DireccionCliente
+from app.models.domicilio import Domicilio
 from app.models.mesa import Mesa
 from app.models.mesero import Mesero
 from app.models.pedido import Pedido
@@ -88,6 +90,8 @@ class WorkflowTests(unittest.TestCase):
             'nombre': 'Cliente Uno',
             'email': 'cliente@example.com',
             'telefono': '3001234567',
+            'direccion': 'Calle 10 # 5-20',
+            'referencia': 'Casa azul',
             'password': 'contrasena-segura'
         }, follow_redirects=True)
 
@@ -106,11 +110,82 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(detalle_jugo.nota, 'sin hielo')
             self.assertEqual(pedido.domicilio.direccion, 'Calle 10 # 5-20')
             self.assertEqual(pedido.pagos[0].estado, 'pendiente')
+            self.assertEqual(
+                DireccionCliente.query.filter_by(cliente_id=pedido.cliente_id).count(),
+                1
+            )
         self.assertEqual(self.client.get('/cliente/pedidos').status_code, 200)
         self.assertEqual(
             self.client.get(f'/cliente/pedido/{pedido_id}').status_code,
             200
         )
+
+    def test_registration_requires_a_residential_address(self):
+        response = self.client.post('/registro', data={
+            'nombre': 'Cliente Sin Dirección',
+            'email': 'sin-direccion@example.com',
+            'password': 'contrasena-segura'
+        }, follow_redirects=True)
+
+        self.assertIn(b'direcci\xc3\xb3n de residencia v\xc3\xa1lida', response.data)
+        with self.app.app_context():
+            self.assertIsNone(
+                Cliente.query.filter_by(email='sin-direccion@example.com').first()
+            )
+
+    def test_customer_can_manage_addresses_and_order_to_a_saved_one(self):
+        self.crear_usuario(Cliente, 'cliente@example.com')
+        self.login(self.client, 'cliente@example.com')
+
+        self.assertEqual(self.client.get('/cliente/direcciones').status_code, 200)
+        self.client.post('/cliente/direcciones', data={
+            'direccion': 'Calle 10 # 5-20',
+            'referencia': 'Casa azul'
+        })
+        self.client.post('/cliente/direcciones', data={
+            'direccion': 'Carrera 7 # 20-30',
+            'referencia': 'Oficina'
+        })
+
+        with self.app.app_context():
+            direcciones = DireccionCliente.query.order_by(
+                DireccionCliente.id
+            ).all()
+            self.assertEqual(len(direcciones), 2)
+            direccion_id = direcciones[0].id
+
+        menu_response = self.client.get('/cliente/menu')
+        self.assertIn(b'Calle 10 # 5-20', menu_response.data)
+        self.assertIn(b'Carrera 7 # 20-30', menu_response.data)
+
+        response = self.client.post('/cliente/menu', data={
+            'direccion_guardada_id': str(direccion_id),
+            'metodo': 'efectivo',
+            'producto_id': ['1'],
+            'cantidad': ['1'],
+            'nota': ['']
+        })
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            domicilio = Domicilio.query.one()
+            self.assertEqual(domicilio.direccion, 'Calle 10 # 5-20')
+            self.assertEqual(domicilio.referencia, 'Casa azul')
+
+        otro_cliente = self.app.test_client()
+        self.crear_usuario(Cliente, 'otro@example.com')
+        self.login(otro_cliente, 'otro@example.com')
+        response = otro_cliente.post(
+            f'/cliente/direcciones/{direccion_id}/eliminar'
+        )
+        self.assertEqual(response.status_code, 404)
+
+        response = self.client.post(
+            f'/cliente/direcciones/{direccion_id}/eliminar',
+            follow_redirects=True
+        )
+        self.assertEqual(response.status_code, 200)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(DireccionCliente, direccion_id))
 
     def test_order_rejects_unavailable_product_and_mismatched_lines(self):
         self.crear_usuario(Cliente, 'cliente@example.com')
@@ -221,6 +296,7 @@ class WorkflowTests(unittest.TestCase):
             'csrf_token': csrf_token,
             'nombre': 'Cliente',
             'email': 'cliente@example.com',
+            'direccion': 'Calle 10',
             'password': 'contrasena-segura'
         })
         self.assertEqual(response.status_code, 302)

@@ -15,6 +15,12 @@ class Cliente(Usuario):
 
     pedidos = db.relationship('Pedido', backref='cliente', lazy=True)
     domicilios = db.relationship('Domicilio', backref='cliente', lazy=True)
+    direcciones = db.relationship(
+        'DireccionCliente',
+        backref='cliente',
+        lazy=True,
+        cascade='all, delete-orphan'
+    )
 
     def __repr__(self):
         return f'<Cliente {self.nombre}>'

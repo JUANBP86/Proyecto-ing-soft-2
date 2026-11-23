@@ -73,7 +73,7 @@ Los siguientes objetivos cubren todos los atributos externos e internos enumerad
 | Disponibilidad | Disponibilidad mensual objetivo de 99.5% durante el horario operativo acordado, excluyendo mantenimientos anunciados. | Despliegue en un servidor administrado, supervisión de disponibilidad, reinicio controlado y procedimiento de recuperación. Medir con monitor HTTP. |
 | Instalabilidad | Una persona del equipo debe poder instalar la aplicación siguiendo el README en una máquina limpia en 30 minutos, sin editar código ni subir secretos al repositorio. | El esquema `database/schema.sql` y el script `database/seed_admin.py` están disponibles. Falta validar en una instalación limpia que la base se cree sin duplicar datos y que el administrador inicial se configure de forma segura. |
 | Integridad | Ningún pedido confirmado debe guardar un total distinto de la suma de sus detalles; pedidos, pagos y mesas deben respetar sus relaciones y estados válidos. | Restricciones de base de datos, validaciones de servidor y transacciones atómicas; pruebas de totales, claves foráneas y transiciones. |
-| Interoperabilidad | La aplicación debe comunicarse con MySQL 8 mediante el driver configurado y servir páginas por HTTP(S) estándar en los navegadores objetivo del curso. | SQLAlchemy y PyMySQL detrás de la configuración de Flask; limitar dependencias de navegador a HTML, CSS y JavaScript estándar. |
+| Interoperabilidad | La aplicación debe comunicarse con PostgreSQL 14+ mediante el driver configurado y servir páginas por HTTP(S) estándar en los navegadores objetivo del curso. | SQLAlchemy y Psycopg 3 detrás de la configuración de Flask; limitar dependencias de navegador a HTML, CSS y JavaScript estándar. |
 | Performance | Con 20 usuarios concurrentes y datos de prueba representativos, el percentil 95 de las páginas principales debe ser menor a 2 segundos, excluyendo latencia de red externa. | Medir con prueba de carga; optimizar consultas e índices antes de agregar caché; paginar listados si su volumen lo requiere. |
 | Confiabilidad | En una operación fallida, el pedido debe quedar completo o no persistir; una falla no debe dejar mesas ocupadas por pedidos que no fueron creados. | Agrupar inserciones y actualización de mesa en una transacción SQLAlchemy; rollback y registro de errores. |
 | Robustez | Entradas inválidas o estados no permitidos deben producir un mensaje controlado, sin error 500 ni modificación parcial. | Validar tipo, cantidades, IDs, disponibilidad, pertenencia y transición en el servidor; manejar errores de formulario y probar casos límite. |
@@ -87,7 +87,7 @@ Los siguientes objetivos cubren todos los atributos externos e internos enumerad
 |---|---|---|
 | Eficiencia | Las consultas de cola y listados deben evitar consultas repetidas por cada elemento; los tiempos se verifican con datos de prueba representativos. | Usar relaciones SQLAlchemy de forma consciente, medir consultas lentas y crear índices sobre estados, fechas y claves de relación cuando el perfil lo justifique. |
 | Modificabilidad | Un cambio en una regla de transición de pedido no debe requerir replicar esa regla en varias rutas. | Mantener blueprints por rol y trasladar reglas del dominio a métodos/servicios reutilizables; agregar pruebas de regresión. |
-| Portabilidad | La misma versión debe iniciar en Windows y Linux con una versión de Python y MySQL compatibles, sin cambios de código. | Evitar rutas dependientes del sistema operativo, leer configuración del entorno y documentar versiones y comandos de instalación. |
+| Portabilidad | La misma versión debe iniciar en Windows y Linux con una versión de Python y PostgreSQL compatibles, sin cambios de código. | Evitar rutas dependientes del sistema operativo, leer configuración del entorno y documentar versiones y comandos de instalación. |
 | Reusabilidad | La autenticación, cálculo de totales y validaciones compartidas deben poder invocarse desde los flujos que las necesiten sin duplicar implementación. | Reutilizar modelos, extensiones y lógica de dominio; evitar copiar validaciones entre blueprints. |
 | Escalabilidad | La arquitectura debe admitir el crecimiento inicial de hasta 100 usuarios concurrentes y 100,000 pedidos históricos sin rediseño funcional, aceptando que se requiera ampliar recursos y optimizar consultas. | Mantener el monolito modular y la base de datos separada; usar paginación, índices, seguimiento de métricas y pruebas de carga antes de escalar verticalmente. |
 | Verificabilidad | Cada flujo crítico (login/roles, pedido, transición de cocina, entrega y cálculo) debe tener pruebas repetibles; las reglas de dominio deben poder probarse sin navegador. | Incorporar pruebas unitarias de dominio y pruebas de integración con base de datos de prueba; registrar comandos de ejecución y criterios de aceptación. |
@@ -96,7 +96,7 @@ Los siguientes objetivos cubren todos los atributos externos e internos enumerad
 
 ## 6. Diagrama de componentes
 
-El diagrama refleja la aplicación existente: fábrica Flask, blueprints, plantillas Jinja, modelos SQLAlchemy y MySQL. No se representa una capa de servicios separada que todavía no existe.
+El diagrama refleja la aplicación existente: fábrica Flask, blueprints, plantillas Jinja, modelos SQLAlchemy y PostgreSQL. No se representa una capa de servicios separada que todavía no existe.
 
 ```mermaid
 flowchart LR
@@ -129,17 +129,17 @@ flowchart LR
         Models --> ORM
         Config --> Factory
     end
-    DB[(MySQL 8)]
+    DB[(PostgreSQL 14+)]
     Browser -->|HTTP/HTTPS| Auth
     Browser -->|HTTP/HTTPS| Mesero
     Browser -->|HTTP/HTTPS| Cocina
     Browser -->|HTTP/HTTPS| Admin
-    ORM -->|PyMySQL| DB
+    ORM -->|Psycopg 3| DB
 ```
 
 ## 7. Diagrama de despliegue
 
-El repositorio ejecuta `run.py` con el servidor de desarrollo Flask en `127.0.0.1:5001`, con debug desactivado por defecto. No configura proxy ni servidor WSGI de producción. El siguiente diagrama es la **topología objetivo para producción**, no una infraestructura ya desplegada.
+El repositorio ejecuta `run.py` con el servidor de desarrollo Flask en `127.0.0.1:5009`, con debug desactivado por defecto. No configura proxy ni servidor WSGI de producción. El siguiente diagrama es la **topología objetivo para producción**, no una infraestructura ya desplegada.
 
 ```mermaid
 flowchart LR
@@ -153,16 +153,16 @@ flowchart LR
         WSGI --> App
     end
     subgraph DataHost[Servidor de datos privado]
-        MySQL[(MySQL 8)]
+        PostgreSQL[(PostgreSQL 14+)]
         Backup[Copias de seguridad cifradas]
-        MySQL --> Backup
+        PostgreSQL --> Backup
     end
     User --> Browser
     Browser -->|HTTPS| Proxy
-    App -->|Conexión privada<br/>PyMySQL/SQLAlchemy| MySQL
+    App -->|Conexión privada<br/>Psycopg/SQLAlchemy| PostgreSQL
 ```
 
-La configuración de producción debe mantener MySQL fuera del acceso público, gestionar los secretos en el entorno del servidor, desactivar el modo debug, habilitar TLS, limitar el acceso administrativo y probar restauraciones de copias de seguridad.
+La configuración de producción debe mantener PostgreSQL fuera del acceso público, gestionar los secretos en el entorno del servidor, desactivar el modo debug, habilitar TLS, limitar el acceso administrativo y probar restauraciones de copias de seguridad.
 
 ## 8. Diagramas de secuencia
 
@@ -175,7 +175,7 @@ sequenceDiagram
     participant R as auth.py
     participant L as Flask-Login
     participant M as Modelos de usuario
-    participant DB as MySQL
+    participant DB as PostgreSQL
     U->>B: Ingresa correo y contraseña
     B->>R: POST /login
     R->>M: Buscar cuenta activa por correo
@@ -204,7 +204,7 @@ sequenceDiagram
     participant B as Navegador
     participant R as mesero.py
     participant ORM as SQLAlchemy
-    participant DB as MySQL
+    participant DB as PostgreSQL
     Me->>B: Abre nuevo pedido
     B->>R: GET /mesero/nuevo-pedido
     R->>ORM: Consultar mesas, categorías y productos disponibles
@@ -234,7 +234,7 @@ sequenceDiagram
     participant B as Navegador
     participant R as cocina.py
     participant ORM as SQLAlchemy
-    participant DB as MySQL
+    participant DB as PostgreSQL
     Co->>B: Abre cola de cocina
     B->>R: GET /cocina/
     R->>ORM: Consultar pendientes y en preparación, por antigüedad
@@ -260,7 +260,7 @@ sequenceDiagram
     participant B as Navegador
     participant R as mesero.py
     participant ORM as SQLAlchemy
-    participant DB as MySQL
+    participant DB as PostgreSQL
     Me->>B: Solicita entregar pedido
     B->>R: POST /mesero/pedido/{id}/entregar
     R->>ORM: Consultar pedido
@@ -282,7 +282,7 @@ Los diagramas describen el flujo previsto a partir del código. La consistencia 
 |---|---|---|
 | Mantener un monolito Flask modular en vez de microservicios | Instalabilidad, modificabilidad del equipo pequeño y entrega rápida | Escalabilidad independiente y despliegue independiente por módulo; se acepta escalar inicialmente la aplicación como una unidad. |
 | Renderizar páginas con Jinja y Bootstrap en vez de una SPA | Simplicidad, portabilidad y menor costo de desarrollo | Interactividad avanzada y desacoplamiento frontend/backend; se acepta navegación tradicional y menor riqueza de interfaz. |
-| Usar MySQL relacional con transacciones | Integridad y confiabilidad de pedidos, pagos y mesas | Escalado horizontal y tolerancia a fallos avanzados; se acepta una base central que requiere respaldo y capacidad planificada. |
+| Usar PostgreSQL relacional con transacciones | Integridad y confiabilidad de pedidos, pagos y mesas | Escalado horizontal y tolerancia a fallos avanzados; se acepta una base central que requiere respaldo y capacidad planificada. |
 | Validar cada acción en el servidor y usar autenticación por sesión | Seguridad e integridad | Menos pasos y más comodidad; la sesión y los controles de rol agregan configuración y fricción de inicio de sesión. |
 | Posponer caché y procesamiento asíncrono hasta medir | Modificabilidad, verificabilidad y rapidez de implementación | Menor rendimiento bajo picos de carga; se acepta optimizar al alcanzar el umbral de performance acordado. |
 | Mantener formularios HTML y controles accesibles antes que animaciones | Usabilidad, portabilidad e instalabilidad | Apariencia e interacciones más sofisticadas; se acepta una interfaz funcional antes que altamente personalizada. |
@@ -334,16 +334,16 @@ Los registros siguen los campos de la presentación: contexto, decisión, justif
 - **Riesgos:** formularios deberán incorporar protección CSRF y validaciones consistentes antes de una exposición pública.
 - **Alternativas consideradas:** SPA con API REST (más complejidad y duplicación de contratos para el equipo actual).
 
-### ADR-003: MySQL relacional mediante SQLAlchemy
+### ADR-003: PostgreSQL relacional mediante SQLAlchemy
 
 - **Estado:** Aceptado.
-- **Contexto:** Pedidos, productos, detalles, mesas y pagos tienen relaciones y requieren consistencia transaccional. El proyecto ya usa MySQL 8, SQLAlchemy y PyMySQL.
-- **Decisión:** Mantener MySQL como persistencia y SQLAlchemy como ORM.
-- **Justificación:** Las relaciones y transacciones favorecen la integridad del dominio; el stack ya está configurado en la aplicación.
+- **Contexto:** Pedidos, productos, detalles, mesas y pagos tienen relaciones y requieren consistencia transaccional. Se selecciona PostgreSQL 14+, SQLAlchemy y Psycopg 3.
+- **Decisión:** Usar PostgreSQL como persistencia y SQLAlchemy como ORM.
+- **Justificación:** Las relaciones y transacciones favorecen la integridad del dominio; se conserva SQLAlchemy y se cambia el motor/driver sin alterar las reglas de negocio.
 - **Consecuencias positivas:** claves foráneas, consultas relacionales y transacciones para operaciones del restaurante.
-- **Consecuencias negativas:** dependencia operacional de un servidor MySQL y necesidad de gestionar respaldos, migraciones y credenciales.
+- **Consecuencias negativas:** dependencia operacional de un servidor PostgreSQL y necesidad de gestionar respaldos, migraciones y credenciales. El esquema debe crearse en la base PostgreSQL; los datos que estuvieran en MySQL no se copian automáticamente.
 - **Riesgos:** falta de disponibilidad de la base interrumpe los flujos; mitigar con respaldos comprobados, monitoreo y restauración documentada.
-- **Alternativas consideradas:** SQLite (simple para prototipos, pero menos adecuado como base compartida de operación); NoSQL (no aporta ventaja clara para las relaciones y restricciones actuales).
+- **Alternativas consideradas:** MySQL (no seleccionado para estandarizar la entrega en PostgreSQL); SQLite (simple para pruebas, pero no elegido para operación compartida); NoSQL (no aporta ventaja clara para las relaciones y restricciones actuales).
 
 ### ADR-004: Sesiones de usuario con Flask-Login
 

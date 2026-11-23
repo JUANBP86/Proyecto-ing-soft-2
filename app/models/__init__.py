@@ -1,5 +1,6 @@
 from .usuario import Usuario
 from .cliente import Cliente
+from .direccion_cliente import DireccionCliente
 from .administrador import Administrador
 from .mesero import Mesero
 from .cocina import Cocina

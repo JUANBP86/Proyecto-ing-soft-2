@@ -5,6 +5,7 @@ from flask_login import current_user, login_required
 
 from ..extensions import db
 from ..models.cliente import Cliente
+from ..models.direccion_cliente import DireccionCliente
 from ..models.domicilio import Domicilio
 from ..models.pago import Pago
 from ..models.pedido import Pedido
@@ -40,11 +41,33 @@ def menu():
     productos = Producto.query.filter_by(disponible=True).order_by(Producto.nombre).all()
 
     if request.method == 'POST':
-        direccion = request.form.get('direccion', '').strip()
-        referencia = request.form.get('referencia', '').strip()
+        direccion_guardada_id = request.form.get(
+            'direccion_guardada_id', ''
+        ).strip()
+        direccion_guardada = None
+        if direccion_guardada_id:
+            try:
+                direccion_guardada = DireccionCliente.query.filter_by(
+                    id=int(direccion_guardada_id),
+                    cliente_id=current_user.id
+                ).first()
+            except ValueError:
+                pass
+
+        seleccion_invalida = bool(
+            direccion_guardada_id and direccion_guardada is None
+        )
+        if direccion_guardada:
+            direccion = direccion_guardada.direccion
+            referencia = direccion_guardada.referencia or ''
+        else:
+            direccion = request.form.get('direccion', '').strip()
+            referencia = request.form.get('referencia', '').strip()
         metodo = request.form.get('metodo', '')
 
-        if not direccion or len(direccion) > 255:
+        if seleccion_invalida:
+            flash('Selecciona una dirección guardada válida.', 'danger')
+        elif not direccion or len(direccion) > 255:
             flash('La dirección es obligatoria y no debe superar 255 caracteres.', 'danger')
         elif len(referencia) > 255:
             flash('La referencia no debe superar 255 caracteres.', 'danger')
@@ -82,8 +105,56 @@ def menu():
         'cliente/menu.html',
         categorias=categorias,
         productos=productos,
+        direcciones=DireccionCliente.query.filter_by(
+            cliente_id=current_user.id
+        ).order_by(DireccionCliente.id).all(),
         metodos_pago=sorted(METODOS_PAGO)
     )
+
+
+@cliente_bp.route('/direcciones', methods=['GET', 'POST'])
+@login_required
+@require_cliente
+def direcciones():
+    if request.method == 'POST':
+        direccion = request.form.get('direccion', '').strip()
+        referencia = request.form.get('referencia', '').strip()
+
+        if not direccion or len(direccion) > 255:
+            flash('La dirección es obligatoria y no debe superar 255 caracteres.', 'danger')
+        elif len(referencia) > 255:
+            flash('La referencia no debe superar 255 caracteres.', 'danger')
+        else:
+            db.session.add(DireccionCliente(
+                cliente_id=current_user.id,
+                direccion=direccion,
+                referencia=referencia or None
+            ))
+            db.session.commit()
+            flash('Dirección agregada a tu cuenta.', 'success')
+            return redirect(url_for('cliente.direcciones'))
+
+    direcciones_cliente = DireccionCliente.query.filter_by(
+        cliente_id=current_user.id
+    ).order_by(DireccionCliente.id).all()
+    return render_template(
+        'cliente/direcciones.html',
+        direcciones=direcciones_cliente
+    )
+
+
+@cliente_bp.route('/direcciones/<int:direccion_id>/eliminar', methods=['POST'])
+@login_required
+@require_cliente
+def eliminar_direccion(direccion_id):
+    direccion = DireccionCliente.query.filter_by(
+        id=direccion_id,
+        cliente_id=current_user.id
+    ).first_or_404()
+    db.session.delete(direccion)
+    db.session.commit()
+    flash('Dirección eliminada de tu cuenta.', 'success')
+    return redirect(url_for('cliente.direcciones'))
 
 
 @cliente_bp.route('/pedidos')

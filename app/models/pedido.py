@@ -11,9 +11,23 @@ class Pedido(db.Model):
     __tablename__ = 'pedidos'
 
     id            = db.Column(db.Integer, primary_key=True)
-    tipo          = db.Column(db.Enum('salon', 'para_llevar', 'domicilio'), nullable=False, default='salon')
+    tipo          = db.Column(
+        db.Enum(
+            'salon', 'para_llevar', 'domicilio',
+            native_enum=False,
+            create_constraint=True,
+            name='ck_pedidos_tipo'
+        ),
+        nullable=False,
+        default='salon'
+    )
     estado        = db.Column(
-        db.Enum('pendiente', 'en_preparacion', 'listo', 'entregado', 'cancelado'),
+        db.Enum(
+            'pendiente', 'en_preparacion', 'listo', 'entregado', 'cancelado',
+            native_enum=False,
+            create_constraint=True,
+            name='ck_pedidos_estado'
+        ),
         nullable=False,
         default='pendiente'
     )

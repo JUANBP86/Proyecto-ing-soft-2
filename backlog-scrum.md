@@ -299,7 +299,7 @@ Una historia se considera terminada cuando:
 
 - Cumple todos sus criterios de aceptación.
 - El código está integrado en la aplicación sin romper los flujos existentes.
-- La información se guarda y consulta correctamente en MySQL.
+- La información se guarda y consulta correctamente en PostgreSQL.
 - Se validan permisos, datos obligatorios y errores esperados.
 - Se prueba el flujo principal con los roles involucrados.
 - La interfaz muestra mensajes comprensibles para éxito y error.
@@ -307,8 +307,12 @@ Una historia se considera terminada cuando:
 
 ## 9. Riesgos y supuestos
 
-- Se asume que MySQL 8+ es el motor oficial y que la conexión se configura mediante `.env`.
+- Se asume que PostgreSQL 14+ es el motor oficial y que la conexión se configura mediante `.env`.
 - El pago se registra manualmente: queda pendiente hasta que un mesero o administrador confirme pagado o rechazado. No hay integración con una pasarela ni cobro electrónico.
 - Los pedidos a domicilio requieren decidir quién asigna el pedido a reparto y cómo se actualiza el estado `en_ruta`.
 - Debe definirse una política para cancelar pedidos y para modificar productos después de enviarlos a cocina.
 - Las pruebas de aceptación deben ejecutarse con al menos un usuario de cada rol.
+
+## 10. Plan de pruebas
+
+El plan completo, con niveles de prueba, casos prioritarios, entorno, responsabilidades, criterios de entrada y salida, métricas y riesgos, está documentado en [plan-pruebas.md](plan-pruebas.md).
