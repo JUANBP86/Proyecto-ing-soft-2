@@ -1,6 +1,21 @@
 {% extends 'base.html' %}
 {% block title %}Mesas{% endblock %}
 
+{% block extra_css %}
+<style>
+  .mesa-card { border-radius: 14px; transition: all 0.25s; cursor: default; }
+  .mesa-disponible { border: 2px solid #27AE60; background: linear-gradient(135deg, #EAFAF1, #D5F5E3); }
+  .mesa-disponible .mesa-numero { color: #1E8449; }
+  .mesa-disponible .mesa-icon { color: #27AE60; }
+  .mesa-ocupada { border: 2px solid #E74C3C; background: linear-gradient(135deg, #FDFEFE, #FADBD8); }
+  .mesa-ocupada .mesa-numero { color: #B03A2E; }
+  .mesa-ocupada .mesa-icon { color: #E74C3C; }
+  .mesa-card:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,0.12); }
+  .mesa-numero { font-size: 1.5rem; font-weight: 700; margin: 0.3rem 0; }
+  .mesa-capacidad { font-size: 0.75rem; color: #7F8C8D; }
+</style>
+{% endblock %}
+
 {% block content %}
 <h4 class="fw-bold mb-4"><i class="bi bi-grid-3x3"></i> Mesas</h4>
 
@@ -8,15 +23,12 @@
   {% for mesa in mesas %}
   <div class="col-6 col-sm-4 col-md-3 col-lg-2">
     <div class="card text-center shadow-sm
-      {% if mesa.estado == 'disponible' %}border-success
-      {% else %}border-danger{% endif %}">
+      {% if mesa.estado == 'disponible' %}mesa-card mesa-disponible
+      {% else %}mesa-card mesa-ocupada{% endif %}">
       <div class="card-body py-3">
-        <i class="bi bi-grid-3x3-gap fs-3
-          {% if mesa.estado == 'disponible' %}text-success
-          {% else %}text-danger{% endif %}"></i>
-        <h5 class="card-title mt-1 mb-0">{{ mesa.numero }}</h5>
-        <small class="text-muted">{{ mesa.capacidad }} pers.</small>
-        <br>
+        <i class="bi bi-grid-3x3-gap fs-3 mesa-icon"></i>
+        <div class="mesa-numero">{{ mesa.numero }}</div>
+        <div class="mesa-capacidad"><i class="bi bi-people"></i> {{ mesa.capacidad }} personas</div>
         <span class="badge mt-1
           {% if mesa.estado == 'disponible' %}bg-success{% else %}bg-danger{% endif %}">
           {{ mesa.estado }}

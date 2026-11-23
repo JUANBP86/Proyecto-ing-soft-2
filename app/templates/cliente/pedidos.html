@@ -1,10 +1,18 @@
 {% extends 'base.html' %}
 {% block title %}Mis pedidos — PoliRestaurante{% endblock %}
 
+{% block extra_css %}
+<style>
+  .estado-cell .badge { font-size: 0.8rem; padding: 5px 12px; border-radius: 20px; font-weight: 500; }
+  .btn-ver-detalle { border-radius: 20px; font-size: 0.8rem; padding: 4px 14px; }
+  .total-cell { font-weight: 600; color: #E67E22; }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h4 class="fw-bold mb-0"><i class="bi bi-clock-history"></i> Mis pedidos</h4>
-  <a class="btn btn-warning" href="{{ url_for('cliente.menu') }}">Hacer un pedido</a>
+  <a class="btn btn-warning" href="{{ url_for('cliente.menu') }}" style="border-radius:10px; font-weight:600;">Hacer un pedido</a>
 </div>
 <div class="card shadow-sm">
   <div class="table-responsive">
@@ -17,10 +25,10 @@
         <tr>
           <td>#{{ pedido.id }}</td>
           <td>{{ pedido.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
-          <td><span class="badge badge-{{ pedido.estado }}">{{ pedido.estado.replace('_', ' ') }}</span></td>
-          <td>${{ "%.2f"|format(pedido.total) }}</td>
+          <td class="estado-cell"><span class="badge badge-{{ pedido.estado }}">{{ pedido.estado.replace('_', ' ') }}</span></td>
+          <td class="total-cell">${{ "%.2f"|format(pedido.total) }}</td>
           <td>{{ pedido.pagos[-1].estado if pedido.pagos else 'Sin registrar' }}</td>
-          <td><a class="btn btn-sm btn-outline-secondary"
+          <td><a class="btn btn-sm btn-outline-secondary btn-ver-detalle"
                  href="{{ url_for('cliente.pedido', pedido_id=pedido.id) }}">Ver detalle</a></td>
         </tr>
         {% else %}

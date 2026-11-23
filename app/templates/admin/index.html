@@ -1,40 +1,53 @@
 {% extends 'base.html' %}
 {% block title %}Dashboard — Admin{% endblock %}
 
+{% block extra_css %}
+<style>
+  .stat-card { border-radius: 14px; border: none; overflow: hidden; position: relative; }
+  .stat-card .card-body { padding: 1.5rem; }
+  .stat-card .stat-icon { font-size: 2.5rem; opacity: 0.25; position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); }
+  .stat-card .stat-value { font-size: 2.2rem; font-weight: 700; line-height: 1; }
+  .stat-card .stat-label { font-size: 0.8rem; opacity: 0.85; margin-top: 4px; }
+  .stat-pedidos { background: linear-gradient(135deg, #E67E22, #F39C12); color: white; }
+  .stat-hoy { background: linear-gradient(135deg, #2980B9, #3498DB); color: white; }
+  .stat-activos { background: linear-gradient(135deg, #27AE60, #2ECC71); color: white; }
+  .action-card { text-decoration: none; color: var(--text-main) !important; transition: all 0.25s; }
+  .action-card:hover { transform: translateY(-4px); box-shadow: 0 8px 25px rgba(0,0,0,0.12) !important; color: var(--primary) !important; }
+  .action-card .action-icon { width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 0.75rem; }
+  .action-icon-users { background: rgba(41,128,185,0.12); }
+  .action-icon-products { background: rgba(230,126,34,0.12); }
+  .action-icon-tables { background: rgba(39,174,96,0.12); }
+</style>
+{% endblock %}
+
 {% block content %}
 <h4 class="fw-bold mb-4"><i class="bi bi-speedometer2"></i> Dashboard</h4>
 
 <div class="row g-4 mb-4">
   <div class="col-sm-4">
-    <div class="card text-bg-warning shadow-sm">
-      <div class="card-body d-flex align-items-center gap-3">
-        <i class="bi bi-receipt fs-1"></i>
-        <div>
-          <div class="fs-2 fw-bold">{{ total_pedidos }}</div>
-          <div class="small">Pedidos totales</div>
-        </div>
+    <div class="card stat-card stat-pedidos">
+      <div class="card-body">
+        <i class="bi bi-receipt stat-icon"></i>
+        <div class="stat-value">{{ total_pedidos }}</div>
+        <div class="stat-label">Pedidos totales</div>
       </div>
     </div>
   </div>
   <div class="col-sm-4">
-    <div class="card text-bg-primary text-white shadow-sm">
-      <div class="card-body d-flex align-items-center gap-3">
-        <i class="bi bi-calendar-day fs-1"></i>
-        <div>
-          <div class="fs-2 fw-bold">{{ pedidos_hoy }}</div>
-          <div class="small">Pedidos hoy</div>
-        </div>
+    <div class="card stat-card stat-hoy">
+      <div class="card-body">
+        <i class="bi bi-calendar-day stat-icon"></i>
+        <div class="stat-value">{{ pedidos_hoy }}</div>
+        <div class="stat-label">Pedidos hoy</div>
       </div>
     </div>
   </div>
   <div class="col-sm-4">
-    <div class="card text-bg-success text-white shadow-sm">
-      <div class="card-body d-flex align-items-center gap-3">
-        <i class="bi bi-fire fs-1"></i>
-        <div>
-          <div class="fs-2 fw-bold">{{ pedidos_activos }}</div>
-          <div class="small">En curso ahora</div>
-        </div>
+    <div class="card stat-card stat-activos">
+      <div class="card-body">
+        <i class="bi bi-fire stat-icon"></i>
+        <div class="stat-value">{{ pedidos_activos }}</div>
+        <div class="stat-label">En curso ahora</div>
       </div>
     </div>
   </div>
@@ -42,25 +55,31 @@
 
 <div class="row g-4">
   <div class="col-md-4">
-    <a href="{{ url_for('admin.usuarios') }}" class="card text-decoration-none text-dark shadow-sm">
+    <a href="{{ url_for('admin.usuarios') }}" class="card action-card shadow-sm">
       <div class="card-body text-center py-4">
-        <i class="bi bi-people fs-1 text-primary"></i>
+        <div class="action-icon action-icon-users">
+          <i class="bi bi-people fs-3 text-primary"></i>
+        </div>
         <p class="mt-2 mb-0 fw-semibold">Gestionar Usuarios</p>
       </div>
     </a>
   </div>
   <div class="col-md-4">
-    <a href="{{ url_for('admin.productos') }}" class="card text-decoration-none text-dark shadow-sm">
+    <a href="{{ url_for('admin.productos') }}" class="card action-card shadow-sm">
       <div class="card-body text-center py-4">
-        <i class="bi bi-basket fs-1 text-warning"></i>
+        <div class="action-icon action-icon-products">
+          <i class="bi bi-basket fs-3" style="color: #E67E22;"></i>
+        </div>
         <p class="mt-2 mb-0 fw-semibold">Gestionar Productos</p>
       </div>
     </a>
   </div>
   <div class="col-md-4">
-    <a href="{{ url_for('admin.mesas') }}" class="card text-decoration-none text-dark shadow-sm">
+    <a href="{{ url_for('admin.mesas') }}" class="card action-card shadow-sm">
       <div class="card-body text-center py-4">
-        <i class="bi bi-grid-3x3 fs-1 text-success"></i>
+        <div class="action-icon action-icon-tables">
+          <i class="bi bi-grid-3x3 fs-3 text-success"></i>
+        </div>
         <p class="mt-2 mb-0 fw-semibold">Gestionar Mesas</p>
       </div>
     </a>

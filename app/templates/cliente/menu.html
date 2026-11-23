@@ -1,6 +1,60 @@
 {% extends 'base.html' %}
 {% block title %}Menú y pedido — PoliRestaurante{% endblock %}
 
+{% block extra_css %}
+<style>
+  .producto-card {
+    cursor: pointer;
+    border: 2px solid #F0E6D3;
+    border-radius: 12px;
+    transition: all 0.2s;
+    background: white;
+  }
+  .producto-card:hover {
+    border-color: #E67E22;
+    box-shadow: 0 4px 15px rgba(230,126,34,0.2);
+    transform: translateY(-2px);
+  }
+  .producto-card.selected {
+    border: 2px solid #E67E22;
+    background: linear-gradient(135deg, #FFF8F0, #FDEBD0);
+    box-shadow: 0 4px 15px rgba(230,126,34,0.25);
+  }
+  .producto-card strong { color: #2C3E50; font-weight: 600; }
+  .categoria-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #E67E22;
+    text-transform: uppercase;
+    padding-bottom: 6px;
+    border-bottom: 2px solid #F0E6D3;
+    margin-bottom: 1rem !important;
+    margin-top: 1.5rem !important;
+  }
+  .pedido-sidebar .card-header {
+    background: linear-gradient(135deg, #1E2A3A, #2C3E50);
+    color: white;
+    border-radius: 12px 12px 0 0;
+  }
+  .price-badge {
+    background: linear-gradient(135deg, #E67E22, #F39C12);
+    color: white;
+    border-radius: 20px;
+    font-weight: 600;
+    font-size: 0.8rem;
+    padding: 3px 10px;
+  }
+  .item-en-pedido {
+    border: 1px solid #F0E6D3;
+    border-radius: 10px;
+    padding: 0.6rem;
+    margin-bottom: 0.5rem;
+    background: #FFFAF5;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
 <h4 class="fw-bold mb-3"><i class="bi bi-card-list"></i> Menú</h4>
 <p class="text-muted">Selecciona tus productos y completa los datos para recibir el pedido a domicilio.</p>
@@ -13,7 +67,7 @@
       {% for categoria in categorias %}
       {% set productos_categoria = productos | selectattr('categoria_id', 'equalto', categoria.id) | list %}
       {% if productos_categoria %}
-      <h6 class="text-uppercase text-muted fw-bold mt-3">{{ categoria.nombre }}</h6>
+      <h6 class="categoria-title">{{ categoria.nombre }}</h6>
       <div class="row g-3">
         {% for producto in productos_categoria %}
         <div class="col-sm-6 col-xl-4">
@@ -23,7 +77,7 @@
             <span class="card-body">
               <strong>{{ producto.nombre }}</strong>
               <span class="d-block text-muted small">{{ producto.descripcion or '' }}</span>
-              <span class="badge bg-warning text-dark mt-2">${{ "%.2f"|format(producto.precio) }}</span>
+              <span class="price-badge mt-2">${{ "%.2f"|format(producto.precio) }}</span>
             </span>
           </button>
         </div>
@@ -33,7 +87,7 @@
       {% endfor %}
     </div>
 
-    <div class="col-lg-4">
+    <div class="col-lg-4 pedido-sidebar">
       <div class="card shadow-sm">
         <div class="card-header fw-bold">Tu pedido</div>
         <div class="card-body">
@@ -44,13 +98,28 @@
           <div class="d-flex justify-content-between fw-bold border-top pt-3">
             <span>Total</span><span id="total-display">$0.00</span>
           </div>
+          {% if direcciones %}
           <div class="mt-3">
-            <label class="form-label" for="direccion">Dirección de entrega</label>
-            <input id="direccion" name="direccion" class="form-control" maxlength="255" required>
+            <label class="form-label" for="direccion_guardada_id">Usar una dirección guardada</label>
+            <select id="direccion_guardada_id" name="direccion_guardada_id" class="form-select">
+              <option value="">Ingresar otra dirección</option>
+              {% for item in direcciones %}
+              <option value="{{ item.id }}" data-direccion="{{ item.direccion }}"
+                      data-referencia="{{ item.referencia or '' }}">
+                {{ item.direccion }}{% if item.referencia %} — {{ item.referencia }}{% endif %}
+              </option>
+              {% endfor %}
+            </select>
+            <a class="small" href="{{ url_for('cliente.direcciones') }}">Administrar mis direcciones</a>
           </div>
+          {% endif %}
           <div class="mt-3">
-            <label class="form-label" for="referencia">Referencia (opcional)</label>
-            <input id="referencia" name="referencia" class="form-control" maxlength="255">
+            <div id="direccion-manual">
+              <label class="form-label" for="direccion">Dirección de entrega</label>
+              <input id="direccion" name="direccion" class="form-control" maxlength="255" required>
+              <label class="form-label mt-2" for="referencia">Referencia (opcional)</label>
+              <input id="referencia" name="referencia" class="form-control" maxlength="255">
+            </div>
           </div>
           <div class="mt-3">
             <label class="form-label" for="metodo">Método de pago</label>
@@ -79,15 +148,26 @@
 {% endif %}
 {% endblock %}
 
-{% block extra_css %}
-<style>
-  .producto-card { cursor: pointer; border: 1px solid #dee2e6; }
-  .producto-card.selected { border: 2px solid #ffc107; background: #fff8e1; }
-</style>
-{% endblock %}
-
 {% block extra_js %}
 <script>
+  const direccionGuardada = document.getElementById('direccion_guardada_id');
+  if (direccionGuardada) {
+    const camposDireccion = document.getElementById('direccion-manual');
+    const campoDireccion = document.getElementById('direccion');
+    const campoReferencia = document.getElementById('referencia');
+    const actualizarDireccion = () => {
+      const option = direccionGuardada.selectedOptions[0];
+      const usarGuardada = Boolean(direccionGuardada.value);
+      camposDireccion.hidden = usarGuardada;
+      campoDireccion.disabled = usarGuardada;
+      campoDireccion.required = !usarGuardada;
+      campoReferencia.disabled = usarGuardada;
+      campoDireccion.value = usarGuardada ? option.dataset.direccion : '';
+      campoReferencia.value = usarGuardada ? option.dataset.referencia : '';
+    };
+    direccionGuardada.addEventListener('change', actualizarDireccion);
+  }
+
   const items = {};
   document.querySelectorAll('.producto-card').forEach(card => {
     card.addEventListener('click', () => {
@@ -132,7 +212,7 @@
       const subtotal = item.precio * item.cantidad;
       total += subtotal;
       const fila = document.createElement('div');
-      fila.className = 'border rounded p-2 mb-2 small';
+      fila.className = 'item-en-pedido small';
       fila.innerHTML = `
         <div class="d-flex justify-content-between">
           <strong>${escapeHtml(item.nombre)}</strong>

@@ -3,9 +3,13 @@
 
 {% block extra_css %}
 <style>
-  .producto-card { cursor: pointer; transition: border .15s; }
-  .producto-card.selected { border: 2px solid #ffc107; background: #fff8e1; }
+  .producto-card { cursor: pointer; border: 2px solid #F0E6D3; border-radius: 10px; transition: all 0.2s; background: white; }
+  .producto-card:hover { border-color: #E67E22; box-shadow: 0 3px 12px rgba(230,126,34,0.2); transform: translateY(-2px); }
+  .producto-card.selected { border: 2px solid #E67E22; background: linear-gradient(135deg, #FFF8F0, #FDEBD0); }
   #resumen-lista { min-height: 80px; }
+  .categoria-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 2px; color: #E67E22; text-transform: uppercase; padding-bottom: 5px; border-bottom: 2px solid #F0E6D3; margin-bottom: 0.75rem; }
+  .resumen-card .card-header { background: linear-gradient(135deg, #1E2A3A, #2C3E50); color: white; border-radius: 12px 12px 0 0; }
+  .item-row { border: 1px solid #F0E6D3; border-radius: 8px; padding: 0.5rem; margin-bottom: 0.4rem; background: #FFFAF5; font-size: 0.85rem; }
 </style>
 {% endblock %}
 
@@ -72,7 +76,7 @@
       {% for categoria in categorias %}
       {% set prods = productos | selectattr('categoria_id', 'equalto', categoria.id) | list %}
       {% if prods %}
-      <h6 class="text-muted text-uppercase fw-bold mb-2">{{ categoria.nombre }}</h6>
+      <h6 class="categoria-label">{{ categoria.nombre }}</h6>
       <div class="row g-2 mb-4">
         {% for p in prods %}
         <div class="col-sm-6 col-md-4">
@@ -93,7 +97,7 @@
 
     <!-- Columna derecha: resumen del pedido -->
     <div class="col-lg-4">
-      <div class="card shadow-sm sticky-top" style="top: 70px;">
+      <div class="card shadow-sm sticky-top resumen-card" style="top: 70px;">
         <div class="card-header fw-bold">
           <i class="bi bi-cart3"></i> Resumen del pedido
         </div>
@@ -179,7 +183,7 @@
 
       // Fila visual
       const row = document.createElement('div');
-      row.className = 'border rounded p-2 mb-2 small';
+      row.className = 'item-row';
       row.innerHTML = `
         <div class="d-flex justify-content-between align-items-center">
           <span class="fw-semibold">${escapeHtml(item.nombre)}</span>

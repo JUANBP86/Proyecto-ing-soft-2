@@ -2,10 +2,17 @@
 {% block title %}Nuevo Producto{% endblock %}
 
 {% block content %}
+<div class="d-flex align-items-center gap-3 mb-4">
+  <a href="{{ url_for('admin.productos') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> Volver
+  </a>
+  <h4 class="fw-bold mb-0"><i class="bi bi-basket"></i> Nuevo producto</h4>
+</div>
+
 <div class="row justify-content-center">
   <div class="col-md-6">
-    <div class="card shadow-sm">
-      <div class="card-header fw-bold">
+    <div class="card shadow-sm" style="border-top: 4px solid #E67E22;">
+      <div class="card-header fw-bold" style="background: linear-gradient(135deg, #E67E22, #D35400); color: white; border-radius: 0 !important;">
         <i class="bi bi-plus-circle"></i> Nuevo producto
       </div>
       <div class="card-body">
@@ -23,7 +30,7 @@
           <div class="mb-3">
             <label class="form-label">Precio</label>
             <div class="input-group">
-              <span class="input-group-text">$</span>
+              <span class="input-group-text" style="background: #FEF0E0; border-color: #DDD; color: #E67E22; font-weight: 600;">$</span>
               <input type="number" class="form-control" name="precio"
                      step="0.01" min="0.01" required>
             </div>

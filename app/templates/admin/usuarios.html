@@ -1,10 +1,21 @@
 {% extends 'base.html' %}
 {% block title %}Usuarios{% endblock %}
 
+{% block extra_css %}
+<style>
+  .role-badge-mesero { background: #2980B9; color: white; }
+  .role-badge-cocina { background: #E67E22; color: white; }
+  .role-badge-admin { background: #8E44AD; color: white; }
+  .role-badge-cliente { background: #27AE60; color: white; }
+  .btn-new { background: linear-gradient(135deg, #E67E22, #D35400); border: none; color: white; border-radius: 10px; font-weight: 600; padding: 0.5rem 1.2rem; }
+  .btn-new:hover { background: linear-gradient(135deg, #D35400, #C0392B); color: white; transform: translateY(-1px); }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
   <h4 class="fw-bold mb-0"><i class="bi bi-people"></i> Usuarios</h4>
-  <a href="{{ url_for('admin.nuevo_usuario') }}" class="btn btn-warning">
+  <a href="{{ url_for('admin.nuevo_usuario') }}" class="btn btn-new">
     <i class="bi bi-plus-circle"></i> Nuevo usuario
   </a>
 </div>
@@ -23,7 +34,7 @@
           <td>{{ u.id }}</td>
           <td>{{ u.nombre }}</td>
           <td>{{ u.email }}</td>
-          <td><span class="badge bg-secondary">{{ u.rol }}</span></td>
+          <td><span class="badge role-badge-{{ u.rol }}">{{ u.rol }}</span></td>
           <td>
             {% if u.activo %}
               <span class="badge bg-success">Activo</span>

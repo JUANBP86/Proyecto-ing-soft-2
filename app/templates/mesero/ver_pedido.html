@@ -1,6 +1,18 @@
 {% extends 'base.html' %}
 {% block title %}Pedido #{{ pedido.id }}{% endblock %}
 
+{% block extra_css %}
+<style>
+  .info-label { font-size: 0.75rem; color: #7F8C8D; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; font-weight: 600; }
+  .info-value { font-weight: 500; color: #2C3E50; margin-bottom: 0.8rem; }
+  .info-card { border-top: 4px solid #1E2A3A; }
+  .products-card { border-top: 4px solid #E67E22; }
+  .pago-section { background: #FFFAF5; border-radius: 10px; padding: 1rem; margin-bottom: 0.5rem; }
+  .total-footer { background: rgba(230,126,34,0.08) !important; }
+  .total-footer td { color: #E67E22 !important; font-size: 1.05rem; }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
   <h4 class="fw-bold mb-0">
@@ -13,41 +25,56 @@
 
 <div class="row g-4">
   <div class="col-md-6">
-    <div class="card shadow-sm">
+    <div class="card shadow-sm info-card">
       <div class="card-header fw-semibold">Información del pedido</div>
       <div class="card-body">
-        <p><strong>Estado:</strong>
-          <span class="badge badge-{{ pedido.estado }} rounded-pill ms-1">
+        <div class="info-label">Estado</div>
+        <div class="info-value">
+          <span class="badge badge-{{ pedido.estado }} rounded-pill">
             {{ pedido.estado.replace('_', ' ') }}
           </span>
-        </p>
-        <p><strong>Tipo:</strong>
-          {{ {'salon': 'Salón', 'para_llevar': 'Para llevar', 'domicilio': 'Domicilio'}[pedido.tipo] }}
-        </p>
+        </div>
+
+        <div class="info-label">Tipo</div>
+        <div class="info-value">{{ {'salon': 'Salón', 'para_llevar': 'Para llevar', 'domicilio': 'Domicilio'}[pedido.tipo] }}</div>
+
         {% for relacion in pedido.mesas_pedido %}
-        <p><strong>Mesa:</strong> {{ relacion.mesa.numero }}</p>
+        <div class="info-label">Mesa</div>
+        <div class="info-value">{{ relacion.mesa.numero }}</div>
         {% endfor %}
-        <p><strong>Mesero:</strong> {{ pedido.mesero.nombre if pedido.mesero else 'Sin asignar' }}</p>
+
+        <div class="info-label">Mesero</div>
+        <div class="info-value">{{ pedido.mesero.nombre if pedido.mesero else 'Sin asignar' }}</div>
+
         {% if pedido.cliente %}
-        <p><strong>Cliente:</strong> {{ pedido.cliente.nombre }}</p>
+        <div class="info-label">Cliente</div>
+        <div class="info-value">{{ pedido.cliente.nombre }}</div>
         {% endif %}
+
         {% if pedido.domicilio %}
-        <p><strong>Dirección:</strong> {{ pedido.domicilio.direccion }}</p>
+        <div class="info-label">Dirección</div>
+        <div class="info-value">{{ pedido.domicilio.direccion }}</div>
         {% if pedido.domicilio.referencia %}
-        <p><strong>Referencia:</strong> {{ pedido.domicilio.referencia }}</p>
+        <div class="info-label">Referencia</div>
+        <div class="info-value">{{ pedido.domicilio.referencia }}</div>
         {% endif %}
-        <p><strong>Estado del domicilio:</strong> {{ pedido.domicilio.estado.replace('_', ' ') }}</p>
+        <div class="info-label">Estado del domicilio</div>
+        <div class="info-value">{{ pedido.domicilio.estado.replace('_', ' ') }}</div>
         {% endif %}
-        <p><strong>Hora:</strong> {{ pedido.created_at.strftime('%d/%m/%Y %H:%M') }}</p>
+
+        <div class="info-label">Hora</div>
+        <div class="info-value">{{ pedido.created_at.strftime('%d/%m/%Y %H:%M') }}</div>
+
         {% if pedido.observaciones %}
-        <p><strong>Observaciones:</strong> {{ pedido.observaciones }}</p>
+        <div class="info-label">Observaciones</div>
+        <div class="info-value">{{ pedido.observaciones }}</div>
         {% endif %}
       </div>
     </div>
   </div>
 
   <div class="col-md-6">
-    <div class="card shadow-sm">
+    <div class="card shadow-sm products-card">
       <div class="card-header fw-semibold">Detalle de productos</div>
       <div class="card-body p-0">
         <table class="table table-sm mb-0">
@@ -75,7 +102,7 @@
             {% endfor %}
           </tbody>
           <tfoot>
-            <tr class="table-light fw-bold">
+            <tr class="total-footer fw-bold">
               <td colspan="3" class="text-end">Total</td>
               <td class="text-end">${{ "%.2f"|format(pedido.total) }}</td>
             </tr>
@@ -108,10 +135,10 @@
       <div class="card-header fw-semibold">Pagos</div>
       <div class="card-body">
         {% for pago in pedido.pagos %}
-        <p class="mb-1">
+        <div class="pago-section">
           {{ pago.metodo|capitalize }} — ${{ "%.2f"|format(pago.monto) }}
-          <span class="badge bg-secondary">{{ pago.estado }}</span>
-        </p>
+          <span class="badge bg-secondary ms-1">{{ pago.estado }}</span>
+        </div>
         {% else %}
         <p class="text-muted">No hay pagos registrados.</p>
         {% endfor %}
