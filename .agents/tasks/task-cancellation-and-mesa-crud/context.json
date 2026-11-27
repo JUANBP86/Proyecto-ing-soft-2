@@ -1,0 +1,28 @@
+{
+  "project_type": "Flask application (Python 3.11), Bootstrap 5 frontend, PostgreSQL 14+ database",
+  "language": "Python 3.11 (backend), Jinja2 HTML templates (frontend)",
+  "build_system": "No build step — Python/Flask app run directly. No compilation needed.",
+  "test_framework": "unittest (stdlib). Integration tests use SQLite in-memory; compatibility tests verify PostgreSQL schema compiles.",
+  "build_command": "N/A — no compile step",
+  "test_command": "python -m unittest discover -s tests",
+  "verification_instructions": "Run 'python -m unittest discover -s tests' from the project root (d:\\juan\\juan perso\\Proyecto-ing-soft-2). All tests must pass. If WTF_CSRF_ENABLED is True in tests, include CSRF token; test suite sets it to False by default so new route tests follow the same setUp pattern.",
+  "snapshot_or_generated_files": null,
+  "environment_constraints": "Windows/PowerShell environment. Activate venv first: venv\\Scripts\\activate. App runs on 127.0.0.1:5009. Do NOT start the app server during automated steps.",
+  "contribution_requirements": "All POST forms must include {% include '_csrf.html' %}. Respect @login_required + @require_mesero / @require_admin decorator order. Do NOT modify existing routes — only add new ones. Bootstrap 5 + orange (#E67E22) / navy (#1E2A3A) color palette.",
+  "key_patterns": "Routes: Blueprint functions decorated @login_required then @require_admin|@require_mesero. db.get_or_404() for single-object lookups. flash() + redirect() for all POST outcomes. Mesa table-free check: query Pedido.query.join(PedidoMesa).filter(PedidoMesa.mesa_id==id, Pedido.estado.in_(['pendiente','en_preparacion','listo'])).count(). Domicilio.estado valid values: 'pendiente','en_ruta','entregado','cancelado'. Pedido.estado valid values: 'pendiente','en_preparacion','listo','entregado','cancelado'. Mesa.estado valid values: 'disponible','ocupada'. All templates extend 'base.html'. CSRF partial: app/templates/_csrf.html contains one hidden input.",
+  "relevant_files": [
+    "app/routes/mesero.py",
+    "app/routes/admin.py",
+    "app/templates/mesero/ver_pedido.html",
+    "app/templates/mesero/index.html",
+    "app/templates/admin/mesas.html",
+    "app/models/pedido.py",
+    "app/models/mesa.py",
+    "app/models/domicilio.py",
+    "app/models/pedido_mesa.py",
+    "app/templates/_csrf.html",
+    "app/templates/admin/nuevo_usuario.html",
+    "tests/integration/test_workflows.py"
+  ],
+  "directory_structure": "app/routes/ — Flask blueprints (mesero_bp, admin_bp). app/models/ — SQLAlchemy models. app/templates/ — Jinja2 templates, subdirs per role. tests/integration/ — full workflow tests with Flask test client + SQLite in-memory. tests/unit/ — isolated config tests. tests/compatibility/ — PostgreSQL schema compilation check. database/ — schema.sql and seed_admin.py."
+}

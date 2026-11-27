@@ -1,0 +1,7 @@
+{
+  "task_id": "task-cancellation-and-mesa-crud",
+  "task_description": "Implement two high-priority features for the Polirestaurante Flask app: (1) Order Cancellation for mesero and admin roles, and (2) Full Mesa CRUD for admin. Both features add new POST routes and update Jinja2 templates.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}
