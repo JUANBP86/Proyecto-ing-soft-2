@@ -133,6 +133,16 @@
     </form>
     {% endif %}
 
+    {% if pedido.estado in ('pendiente', 'en_preparacion') %}
+    <form method="POST"
+          action="{{ url_for('mesero.cancelar_pedido', pedido_id=pedido.id) }}"
+          class="mt-2"
+          onsubmit="return confirm('¿Cancelar pedido #{{ pedido.id }}? Esta acción no se puede deshacer.')">
+      {% include '_csrf.html' %}
+      <button type="submit" class="btn btn-danger w-100"><i class="bi bi-x-circle"></i> Cancelar pedido</button>
+    </form>
+    {% endif %}
+
     <div class="card shadow-sm mt-3">
       <div class="card-header fw-semibold">Pagos</div>
       <div class="card-body">

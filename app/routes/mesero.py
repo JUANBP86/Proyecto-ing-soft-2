@@ -201,6 +201,31 @@ def entregar_pedido(pedido_id):
     return redirect(url_for('mesero.index'))
 
 
+@mesero_bp.route('/pedido/<int:pedido_id>/cancelar', methods=['POST'])
+@login_required
+@require_mesero
+def cancelar_pedido(pedido_id):
+    pedido = _pedido_visible(pedido_id)
+    if pedido.estado not in ('pendiente', 'en_preparacion'):
+        flash('Solo se pueden cancelar pedidos pendientes o en preparación.', 'warning')
+        return redirect(url_for('mesero.ver_pedido', pedido_id=pedido_id))
+    pedido.estado = 'cancelado'
+    for pedido_mesa in pedido.mesas_pedido:
+        mesa = pedido_mesa.mesa
+        otros_activos = Pedido.query.join(PedidoMesa).filter(
+            PedidoMesa.mesa_id == mesa.id,
+            Pedido.id != pedido.id,
+            Pedido.estado.in_(('pendiente', 'en_preparacion', 'listo'))
+        ).count()
+        if otros_activos == 0:
+            mesa.estado = 'disponible'
+    if pedido.domicilio is not None:
+        pedido.domicilio.estado = 'cancelado'
+    db.session.commit()
+    flash(f'Pedido #{pedido.id} cancelado.', 'success')
+    return redirect(url_for('mesero.index'))
+
+
 @mesero_bp.route('/pedido/<int:pedido_id>/pago', methods=['POST'])
 @login_required
 @require_mesero

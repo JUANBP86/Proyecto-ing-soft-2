@@ -10,6 +10,7 @@ from ..models.producto import Producto
 from ..models.categoria import Categoria
 from ..models.mesa import Mesa
 from ..models.pedido import Pedido
+from ..models.pedido_mesa import PedidoMesa
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -166,3 +167,29 @@ def alternar_disponibilidad(producto_id):
 def mesas():
     lista = Mesa.query.order_by(Mesa.numero).all()
     return render_template('admin/mesas.html', mesas=lista)
+
+
+# ── Cancelación de pedidos ────────────────────────────────
+@admin_bp.route('/pedido/<int:pedido_id>/cancelar', methods=['POST'])
+@login_required
+@require_admin
+def cancelar_pedido(pedido_id):
+    pedido = db.get_or_404(Pedido, pedido_id)
+    if pedido.estado not in ('pendiente', 'en_preparacion'):
+        flash('Solo se pueden cancelar pedidos pendientes o en preparación.', 'warning')
+        return redirect(url_for('admin.index'))
+    pedido.estado = 'cancelado'
+    for pedido_mesa in pedido.mesas_pedido:
+        mesa = pedido_mesa.mesa
+        otros_activos = Pedido.query.join(PedidoMesa).filter(
+            PedidoMesa.mesa_id == mesa.id,
+            Pedido.id != pedido.id,
+            Pedido.estado.in_(('pendiente', 'en_preparacion', 'listo'))
+        ).count()
+        if otros_activos == 0:
+            mesa.estado = 'disponible'
+    if pedido.domicilio is not None:
+        pedido.domicilio.estado = 'cancelado'
+    db.session.commit()
+    flash(f'Pedido #{pedido.id} cancelado.', 'success')
+    return redirect(url_for('admin.index'))

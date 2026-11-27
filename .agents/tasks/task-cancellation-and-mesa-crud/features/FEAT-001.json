@@ -1,0 +1,28 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Order Cancellation: add POST /mesero/pedido/<id>/cancelar and POST /admin/pedido/<id>/cancelar routes, then surface a 'Cancelar pedido' button in the mesero detail view and a cancel button in the mesero index card footer. Independent of FEAT-002.",
+  "status": "completed",
+  "steps": [
+    "In app/routes/mesero.py, add route 'cancelar_pedido' at POST /pedido/<int:pedido_id>/cancelar decorated with @login_required then @require_mesero. Use _pedido_visible(pedido_id) to fetch the order. Reject (flash warning, redirect to mesero.ver_pedido) if pedido.estado not in ('pendiente', 'en_preparacion'). Otherwise: set pedido.estado = 'cancelado'; iterate pedido.mesas_pedido and for each mesa check Pedido.query.join(PedidoMesa).filter(PedidoMesa.mesa_id==mesa.id, Pedido.id!=pedido.id, Pedido.estado.in_(('pendiente','en_preparacion','listo'))).count() — if 0 set mesa.estado = 'disponible' (mirror logic from entregar_pedido). If pedido.domicilio is not None, set pedido.domicilio.estado = 'cancelado'. Call db.session.commit(). Flash 'Pedido #N cancelado.' success. Redirect to mesero.index.",
+    "In app/routes/admin.py, add import for PedidoMesa at top (from ..models.pedido_mesa import PedidoMesa). Add route 'cancelar_pedido' at POST /admin/pedido/<int:pedido_id>/cancelar decorated with @login_required then @require_admin. Use db.get_or_404(Pedido, pedido_id). Same cancellation logic: check estado in ('pendiente','en_preparacion'), free tables, set domicilio.estado='cancelado' if present, commit, flash, redirect to admin.index.",
+    "In app/templates/mesero/ver_pedido.html, after the existing 'Marcar domicilio en ruta' form block (which is inside the col-12 col-md-6 right column), add a new block: {% if pedido.estado in ('pendiente', 'en_preparacion') %} <form method='POST' action='{{ url_for(\"mesero.cancelar_pedido\", pedido_id=pedido.id) }}' class='mt-2' onsubmit='return confirm(\"¿Cancelar pedido #{{ pedido.id }}? Esta acción no se puede deshacer.\")'> {% include '_csrf.html' %} <button type='submit' class='btn btn-danger w-100'><i class='bi bi-x-circle'></i> Cancelar pedido</button> </form> {% endif %}",
+    "In app/templates/mesero/index.html, inside the card-footer div (which already has 'Ver' and conditional 'Entregar'/'Marcar en ruta' buttons), add a cancel button after the existing buttons: {% if pedido.estado in ('pendiente', 'en_preparacion') %} <form method='POST' action='{{ url_for(\"mesero.cancelar_pedido\", pedido_id=pedido.id) }}' class='flex-fill' onsubmit='return confirm(\"¿Cancelar pedido #{{ pedido.id }}?\")'> {% include '_csrf.html' %} <button type='submit' class='btn btn-outline-danger btn-sm w-100'><i class='bi bi-x-circle'></i> Cancelar</button> </form> {% endif %}",
+    "Add integration test method 'test_mesero_can_cancel_pending_order' to tests/integration/test_workflows.py. setUp already creates Mesa 1. Test: create Mesero, login, POST /mesero/nuevo-pedido with tipo=salon, mesa_id=1, producto_id=['1'], cantidad=['1'], nota=[''], verify pedido created and mesa ocupada. Then POST /mesero/pedido/<id>/cancelar, verify pedido.estado=='cancelado' and mesa.estado=='disponible'."
+  ],
+  "acceptance_criteria": [
+    "POST /mesero/pedido/<id>/cancelar returns 302 redirect for a pendiente order and sets pedido.estado='cancelado'",
+    "POST /mesero/pedido/<id>/cancelar for a listo order returns a flash warning without changing estado",
+    "After cancelling a salon pedido, the associated mesa.estado is set back to 'disponible'",
+    "POST /admin/pedido/<id>/cancelar applies the same cancellation logic when called by an admin",
+    "The 'Cancelar pedido' button is visible in ver_pedido.html when estado is pendiente or en_preparacion, and absent when estado is listo or entregado",
+    "The cancel button in mesero/index.html is present for pendiente/en_preparacion cards and absent for listo cards",
+    "All new POST forms include the CSRF hidden input via {% include '_csrf.html' %}",
+    "python -m unittest discover -s tests passes without errors"
+  ],
+  "verification": [
+    "cd 'd:\\juan\\juan perso\\Proyecto-ing-soft-2' && python -m unittest discover -s tests"
+  ],
+  "blocked_reason": null,
+  "findings": "All 17 tests pass (14 pre-existing + 3 new). PedidoMesa was already imported in mesero.py so no new import needed there. Added 2 extra tests beyond the required one: test_mesero_cannot_cancel_listo_order and test_admin_can_cancel_pending_order, covering the listo-rejection and admin-cancellation acceptance criteria respectively."
+}

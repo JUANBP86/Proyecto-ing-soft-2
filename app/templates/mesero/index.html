@@ -81,6 +81,15 @@
           <button type="submit" class="btn btn-primary btn-sm">Marcar en ruta</button>
         </form>
         {% endif %}
+        {% if pedido.estado in ('pendiente', 'en_preparacion') %}
+        <form method="POST"
+              action="{{ url_for('mesero.cancelar_pedido', pedido_id=pedido.id) }}"
+              class="flex-fill"
+              onsubmit="return confirm('¿Cancelar pedido #{{ pedido.id }}?')">
+          {% include '_csrf.html' %}
+          <button type="submit" class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-x-circle"></i> Cancelar</button>
+        </form>
+        {% endif %}
       </div>
     </div>
   </div>
