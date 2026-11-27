@@ -27,7 +27,7 @@
         </tr>
       </thead>
       <tbody>
-        {% for p in productos %}
+        {% for p in productos.items %}
         <tr>
           <td class="d-none d-md-table-cell">{{ p.id }}</td>
           <td>
@@ -37,7 +37,7 @@
             {% endif %}
           </td>
           <td class="d-none d-md-table-cell">{{ p.categoria.nombre }}</td>
-          <td class="text-end price-col">${{ "%.2f"|format(p.precio) }}</td>
+          <td class="text-end price-col">{{ p.precio|cop }}</td>
           <td class="d-none d-md-table-cell">
             {% if p.disponible %}
               <span class="badge bg-success">Sí</span>
@@ -46,6 +46,10 @@
             {% endif %}
           </td>
           <td>
+            <a class="btn btn-sm btn-outline-primary"
+               href="{{ url_for('admin.editar_producto', producto_id=p.id) }}">
+              <i class="bi bi-pencil"></i> Editar
+            </a>
             <form method="POST" action="{{ url_for('admin.alternar_disponibilidad', producto_id=p.id) }}">
               {% include '_csrf.html' %}
               {% if p.disponible %}
@@ -58,6 +62,14 @@
               </button>
               {% endif %}
             </form>
+            <form class="d-inline" method="POST"
+                  action="{{ url_for('admin.eliminar_producto', producto_id=p.id) }}"
+                  onsubmit="return confirm('¿Eliminar u ocultar {{ p.nombre }}?')">
+              {% include '_csrf.html' %}
+              <button class="btn btn-sm btn-outline-danger" type="submit">
+                <i class="bi bi-trash"></i> Eliminar
+              </button>
+            </form>
           </td>
         </tr>
         {% else %}
@@ -67,4 +79,17 @@
     </table>
   </div>
 </div>
+{% if productos.pages > 1 %}
+<nav class="mt-3" aria-label="Paginación de productos">
+  <ul class="pagination justify-content-center">
+    {% if productos.has_prev %}
+    <li class="page-item"><a class="page-link" href="{{ url_for('admin.productos', page=productos.prev_num) }}">Anterior</a></li>
+    {% endif %}
+    <li class="page-item disabled"><span class="page-link">Página {{ productos.page }} de {{ productos.pages }}</span></li>
+    {% if productos.has_next %}
+    <li class="page-item"><a class="page-link" href="{{ url_for('admin.productos', page=productos.next_num) }}">Siguiente</a></li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
 {% endblock %}

@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Reportes{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="fw-bold mb-0"><i class="bi bi-bar-chart"></i> Reportes de pedidos</h4>
+</div>
+<form class="card card-body mb-4" method="GET">
+  <div class="row g-3 align-items-end">
+    <div class="col-12 col-md-4">
+      <label class="form-label" for="desde">Desde</label>
+      <input class="form-control" type="date" name="desde" id="desde" value="{{ fecha_inicio }}">
+    </div>
+    <div class="col-12 col-md-4">
+      <label class="form-label" for="hasta">Hasta</label>
+      <input class="form-control" type="date" name="hasta" id="hasta" value="{{ fecha_fin }}">
+    </div>
+    <div class="col-12 col-md-4">
+      <button class="btn btn-primary" type="submit">Filtrar</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('admin.reportes') }}">Limpiar</a>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-4">
+    <div class="card card-body">
+      <div class="text-muted">Pedidos en el período</div>
+      <div class="fs-3 fw-bold">{{ total_pedidos }}</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="card card-body">
+      <div class="text-muted">Ingresos con pago confirmado</div>
+      <div class="fs-3 fw-bold">{{ total_pagado|cop }}</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="card card-body">
+      <div class="text-muted">Por estado</div>
+      {% for estado, cantidad in estados.items()|sort %}
+      <span>{{ estado|replace('_', ' ')|capitalize }}: <strong>{{ cantidad }}</strong></span>
+      {% else %}
+      <span>Sin pedidos en este período.</span>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Pedido</th><th>Fecha</th><th>Tipo</th><th>Estado</th><th>Total</th></tr></thead>
+      <tbody>
+        {% for pedido in pedidos.items %}
+        <tr>
+          <td>#{{ pedido.id }}</td>
+          <td>{{ pedido.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+          <td>{{ pedido.tipo|replace('_', ' ')|capitalize }}</td>
+          <td>{{ pedido.estado|replace('_', ' ')|capitalize }}</td>
+          <td>{{ pedido.total|cop }}</td>
+        </tr>
+        {% else %}
+        <tr><td class="text-center text-muted py-4" colspan="5">No hay pedidos para mostrar.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% if pedidos.pages > 1 %}
+<nav class="mt-3" aria-label="Paginación de reportes">
+  <ul class="pagination justify-content-center">
+    {% if pedidos.has_prev %}
+    <li class="page-item"><a class="page-link" href="{{ url_for('admin.reportes', page=pedidos.prev_num, desde=fecha_inicio, hasta=fecha_fin) }}">Anterior</a></li>
+    {% endif %}
+    <li class="page-item disabled"><span class="page-link">Página {{ pedidos.page }} de {{ pedidos.pages }}</span></li>
+    {% if pedidos.has_next %}
+    <li class="page-item"><a class="page-link" href="{{ url_for('admin.reportes', page=pedidos.next_num, desde=fecha_inicio, hasta=fecha_fin) }}">Siguiente</a></li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
+{% endblock %}

@@ -97,15 +97,15 @@
                 {% endif %}
               </td>
               <td class="text-center">{{ d.cantidad }}</td>
-              <td class="text-end">${{ "%.2f"|format(d.precio_unit) }}</td>
-              <td class="text-end">${{ "%.2f"|format(d.subtotal) }}</td>
+              <td class="text-end">{{ d.precio_unit|cop }}</td>
+              <td class="text-end">{{ d.subtotal|cop }}</td>
             </tr>
             {% endfor %}
           </tbody>
           <tfoot>
             <tr class="total-footer fw-bold">
               <td colspan="3" class="text-end">Total</td>
-              <td class="text-end">${{ "%.2f"|format(pedido.total) }}</td>
+              <td class="text-end">{{ pedido.total|cop }}</td>
             </tr>
           </tfoot>
         </table>
@@ -148,7 +148,7 @@
       <div class="card-body">
         {% for pago in pedido.pagos %}
         <div class="pago-section">
-          {{ pago.metodo|capitalize }} — ${{ "%.2f"|format(pago.monto) }}
+          {{ pago.metodo|capitalize }} — {{ pago.monto|cop }}
           <span class="badge bg-secondary ms-1">{{ pago.estado }}</span>
         </div>
         {% else %}
@@ -174,7 +174,7 @@
               </select>
             </div>
             <div class="col-12">
-              <button class="btn btn-warning w-100" type="submit">Registrar pago de ${{ "%.2f"|format(pedido.total) }}</button>
+              <button class="btn btn-warning w-100" type="submit">Registrar pago de {{ pedido.total|cop }}</button>
             </div>
           </div>
         </form>

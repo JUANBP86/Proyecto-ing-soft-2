@@ -14,6 +14,7 @@ from app.models.mesa import Mesa
 from app.models.mesero import Mesero
 from app.models.pedido import Pedido
 from app.models.pedido_mesa import PedidoMesa
+from app.models.pago import Pago
 from app.models.producto import Producto
 
 
@@ -23,7 +24,8 @@ class WorkflowTests(unittest.TestCase):
             'TESTING': True,
             'WTF_CSRF_ENABLED': False,
             'SECRET_KEY': 'test-secret',
-            'SQLALCHEMY_DATABASE_URI': 'sqlite://'
+            'SQLALCHEMY_DATABASE_URI': 'sqlite://',
+            'RATELIMIT_ENABLED': False,
         })
         with self.app.app_context():
             db.drop_all()
@@ -34,19 +36,19 @@ class WorkflowTests(unittest.TestCase):
             db.session.add_all([
                 Producto(
                     nombre='Agua',
-                    precio=Decimal('2.50'),
+                    precio=Decimal('3000.00'),
                     disponible=True,
                     categoria_id=categoria.id
                 ),
                 Producto(
                     nombre='Jugo',
-                    precio=Decimal('3.00'),
+                    precio=Decimal('6000.00'),
                     disponible=True,
                     categoria_id=categoria.id
                 ),
                 Producto(
                     nombre='Agotado',
-                    precio=Decimal('5.00'),
+                    precio=Decimal('5000.00'),
                     disponible=False,
                     categoria_id=categoria.id
                 ),
@@ -59,6 +61,7 @@ class WorkflowTests(unittest.TestCase):
         with self.app.app_context():
             db.session.remove()
             db.drop_all()
+            db.engine.dispose()
 
     def crear_usuario(self, modelo, email):
         with self.app.app_context():
@@ -103,7 +106,7 @@ class WorkflowTests(unittest.TestCase):
         with self.app.app_context():
             pedido = Pedido.query.one()
             pedido_id = pedido.id
-            self.assertEqual(pedido.total, Decimal('8.00'))
+            self.assertEqual(pedido.total, Decimal('12000.00'))
             detalle_jugo = next(
                 detalle for detalle in pedido.detalles
                 if detalle.producto.nombre == 'Jugo'
@@ -272,6 +275,8 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(pedido_actual.domicilio.estado, 'entregado')
             self.assertEqual(pedido_actual.pagos[0].estado, 'pagado')
             self.assertEqual(pedido_actual.mesero_id, 1)
+        detalle_cliente = self.client.get(f'/cliente/pedido/{pedido_id}')
+        self.assertIn(b'Pago confirmado', detalle_cliente.data)
 
     def test_role_specific_session_ids_handle_same_numeric_user_id(self):
         self.crear_usuario(Administrador, 'admin@example.com')
@@ -317,10 +322,25 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.client.get('/admin/productos/nuevo').status_code, 200)
         self.assertEqual(self.client.get('/admin/productos').status_code, 200)
 
+        precio_decimal = self.client.post(
+            '/admin/productos/nuevo',
+            data={
+                'nombre': 'Producto con centavos',
+                'precio': '4250.50',
+                'categoria_id': '1',
+                'disponible': 'on',
+            },
+            follow_redirects=True,
+        )
+        self.assertIn(
+            b'valor entero positivo en pesos colombianos',
+            precio_decimal.data,
+        )
+
         response = self.client.post('/admin/productos/nuevo', data={
             'nombre': 'Limonada',
             'descripcion': 'Natural',
-            'precio': '4.25',
+            'precio': '4250',
             'categoria_id': '1',
             'disponible': 'on'
         })
@@ -334,6 +354,166 @@ class WorkflowTests(unittest.TestCase):
         self.client.post(f'/admin/productos/{producto_id}/disponibilidad')
         with self.app.app_context():
             self.assertFalse(db.session.get(Producto, producto_id).disponible)
+
+    def test_admin_can_edit_and_safely_delete_products(self):
+        self.crear_usuario(Administrador, 'admin@example.com')
+        self.login(self.client, 'admin@example.com')
+
+        with self.app.app_context():
+            producto_id = Producto.query.filter_by(nombre='Agua').one().id
+        response = self.client.post(f'/admin/productos/{producto_id}/editar', data={
+            'nombre': 'Agua mineral',
+            'descripcion': 'Sin gas',
+            'precio': '2750',
+            'categoria_id': '1',
+            'disponible': 'on',
+        })
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            producto = db.session.get(Producto, producto_id)
+            self.assertEqual(producto.nombre, 'Agua mineral')
+            self.assertEqual(producto.precio, Decimal('2750.00'))
+
+        self.crear_usuario(Cliente, 'cliente@example.com')
+        cliente = self.app.test_client()
+        self.login(cliente, 'cliente@example.com')
+        self.crear_pedido_cliente(cliente)
+        with self.app.app_context():
+            producto_usado_id = Producto.query.filter_by(nombre='Jugo').one().id
+            producto_libre_id = Producto.query.filter_by(nombre='Agotado').one().id
+
+        self.client.post(f'/admin/productos/{producto_usado_id}/eliminar')
+        self.client.post(f'/admin/productos/{producto_libre_id}/eliminar')
+        with self.app.app_context():
+            self.assertFalse(db.session.get(Producto, producto_usado_id).disponible)
+            self.assertIsNone(db.session.get(Producto, producto_libre_id))
+
+    def test_admin_can_edit_and_deactivate_users_without_deleting_history(self):
+        self.crear_usuario(Administrador, 'admin@example.com')
+        self.crear_usuario(Mesero, 'mesero@example.com')
+        self.login(self.client, 'admin@example.com')
+        with self.app.app_context():
+            usuario_id = Mesero.query.one().id
+
+        response = self.client.post(
+            f'/admin/usuarios/mesero/{usuario_id}/editar',
+            data={
+                'nombre': 'Mesero actualizado',
+                'email': 'mesero.nuevo@example.com',
+                'password': '',
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.client.post(f'/admin/usuarios/mesero/{usuario_id}/estado')
+        with self.app.app_context():
+            usuario = db.session.get(Mesero, usuario_id)
+            self.assertEqual(usuario.nombre, 'Mesero actualizado')
+            self.assertEqual(usuario.email, 'mesero.nuevo@example.com')
+            self.assertFalse(usuario.activo)
+
+        with self.client.session_transaction() as session:
+            admin_id = session['_user_id'].split(':', 1)[1]
+        self.client.post(f'/admin/usuarios/admin/{admin_id}/estado')
+        with self.app.app_context():
+            self.assertTrue(db.session.get(Administrador, int(admin_id)).activo)
+
+    def test_admin_reports_filter_orders_and_confirmed_revenue(self):
+        self.crear_usuario(Cliente, 'cliente@example.com')
+        cliente = self.app.test_client()
+        self.login(cliente, 'cliente@example.com')
+        self.crear_pedido_cliente(cliente)
+        with self.app.app_context():
+            pago = Pago.query.one()
+            pago.estado = 'pagado'
+            db.session.commit()
+
+        self.crear_usuario(Administrador, 'admin@example.com')
+        self.login(self.client, 'admin@example.com')
+        response = self.client.get('/admin/reportes')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'$ 12.000 COP', response.data)
+        self.assertIn(b'<td>#1</td>', response.data)
+        self.assertEqual(self.client.get(
+            '/admin/reportes?desde=2020-01-01&hasta=2020-01-02'
+        ).status_code, 200)
+
+    def test_admin_product_and_user_lists_are_paginated(self):
+        self.crear_usuario(Administrador, 'admin@example.com')
+        self.login(self.client, 'admin@example.com')
+        with self.app.app_context():
+            categoria = Categoria.query.one()
+            db.session.add_all([
+                Producto(
+                    nombre=f'Producto {indice:02}',
+                    precio=Decimal('1000.00'),
+                    categoria_id=categoria.id,
+                )
+                for indice in range(25)
+            ])
+            for indice in range(21):
+                usuario = Mesero(
+                    nombre=f'Mesero {indice}',
+                    email=f'mesero{indice}@example.com',
+                )
+                usuario.set_password('contrasena-segura')
+                db.session.add(usuario)
+            cliente = Cliente(
+                nombre='Cliente con historial',
+                email='historial@example.com',
+            )
+            cliente.set_password('contrasena-segura')
+            db.session.add(cliente)
+            db.session.flush()
+            db.session.add_all([
+                Pedido(tipo='para_llevar', cliente_id=cliente.id)
+                for _ in range(21)
+            ])
+            db.session.commit()
+
+        productos = self.client.get('/admin/productos?page=2')
+        usuarios = self.client.get('/admin/usuarios?page=2')
+        cliente_client = self.app.test_client()
+        self.login(cliente_client, 'historial@example.com')
+        pedidos = cliente_client.get('/cliente/pedidos?page=2')
+        self.assertEqual(productos.status_code, 200)
+        self.assertIn(b'Producto 24', productos.data)
+        self.assertEqual(usuarios.status_code, 200)
+        self.assertIn('Página 2 de 2'.encode('utf-8'), usuarios.data)
+        self.assertEqual(pedidos.status_code, 200)
+        self.assertIn('Página 2 de 2'.encode('utf-8'), pedidos.data)
+
+    def test_security_headers_and_login_rate_limit(self):
+        response = self.client.get('/login')
+        self.assertEqual(response.headers['X-Content-Type-Options'], 'nosniff')
+        self.assertEqual(response.headers['X-Frame-Options'], 'DENY')
+        self.assertIn('strict-origin', response.headers['Referrer-Policy'])
+
+        rate_limited_app = create_app({
+            'TESTING': True,
+            'WTF_CSRF_ENABLED': False,
+            'SECRET_KEY': 'test-secret',
+            'SQLALCHEMY_DATABASE_URI': 'sqlite://',
+            'RATELIMIT_ENABLED': True,
+            'RATELIMIT_STORAGE_URI': 'memory://',
+        })
+        with rate_limited_app.app_context():
+            db.create_all()
+        rate_limited_client = rate_limited_app.test_client()
+        response = None
+        for _ in range(6):
+            response = rate_limited_client.get('/login')
+            self.assertEqual(response.status_code, 200)
+        for _ in range(6):
+            response = rate_limited_client.post('/login', data={
+                'email': 'invalid@example.com',
+                'password': 'incorrecta',
+            })
+        self.assertEqual(response.status_code, 429)
+        self.assertIn('Demasiadas solicitudes'.encode('utf-8'), response.data)
+        with rate_limited_app.app_context():
+            db.session.remove()
+            db.drop_all()
+            db.engine.dispose()
 
     def test_staff_order_requires_available_products_and_assigns_table(self):
         self.crear_usuario(Mesero, 'mesero@example.com')
@@ -360,7 +540,7 @@ class WorkflowTests(unittest.TestCase):
         })
         with self.app.app_context():
             pedido = Pedido.query.one()
-            self.assertEqual(pedido.total, Decimal('5.00'))
+            self.assertEqual(pedido.total, Decimal('6000.00'))
             self.assertEqual(pedido.mesas_pedido[0].mesa.estado, 'ocupada')
 
 

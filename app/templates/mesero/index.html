@@ -57,7 +57,7 @@
         </div>
         <div class="info-row">
           <i class="bi bi-currency-dollar"></i>
-          <span><strong>${{ "%.2f"|format(pedido.total) }}</strong></span>
+          <span><strong>{{ pedido.total|cop }}</strong></span>
         </div>
       </div>
       <div class="card-footer d-flex gap-2">

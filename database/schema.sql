@@ -150,15 +150,15 @@ ON CONFLICT (nombre) DO NOTHING;
 INSERT INTO productos (nombre, descripcion, precio, disponible, categoria_id)
 SELECT item.nombre, item.descripcion, item.precio, TRUE, categoria.id
 FROM (VALUES
-    ('Hamburguesa Clásica', 'Carne, lechuga, tomate, mostaza', 8.50, 'Hamburguesas'),
-    ('Hamburguesa BBQ', 'Carne, cheddar, cebolla, BBQ', 10.00, 'Hamburguesas'),
-    ('Hamburguesa Pollo', 'Pechuga empanizada, pepinillos', 9.00, 'Hamburguesas'),
-    ('Coca-Cola 500ml', '', 2.50, 'Bebidas'),
-    ('Jugo de naranja', 'Natural, 300ml', 3.00, 'Bebidas'),
-    ('Agua mineral', '500ml', 1.50, 'Bebidas'),
-    ('Papas fritas medianas', 'Crujientes con sal', 3.50, 'Acompañamientos'),
-    ('Papas fritas grandes', 'Crujientes con sal', 4.50, 'Acompañamientos'),
-    ('Helado de vainilla', 'Dos bolas', 3.00, 'Postres')
+    ('Hamburguesa Clásica', 'Carne, lechuga, tomate, mostaza', 20000.00, 'Hamburguesas'),
+    ('Hamburguesa BBQ', 'Carne, cheddar, cebolla, BBQ', 20000.00, 'Hamburguesas'),
+    ('Hamburguesa Pollo', 'Pechuga empanizada, pepinillos', 20000.00, 'Hamburguesas'),
+    ('Coca-Cola 500ml', '', 4000.00, 'Bebidas'),
+    ('Jugo de naranja', 'Natural, 300ml', 6000.00, 'Bebidas'),
+    ('Agua mineral', '500ml', 3000.00, 'Bebidas'),
+    ('Papas fritas medianas', 'Crujientes con sal', 8000.00, 'Acompañamientos'),
+    ('Papas fritas grandes', 'Crujientes con sal', 12000.00, 'Acompañamientos'),
+    ('Helado de vainilla', 'Dos bolas', 7000.00, 'Postres')
 ) AS item(nombre, descripcion, precio, categoria)
 JOIN categorias AS categoria ON categoria.nombre = item.categoria
 WHERE NOT EXISTS (

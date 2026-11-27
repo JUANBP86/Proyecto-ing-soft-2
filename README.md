@@ -115,10 +115,28 @@ La aplicación inicia con debug desactivado y escucha solo en `127.0.0.1`. Para 
 
 La aplicación ahora utiliza PostgreSQL. El esquema crea tablas y datos de menú de demostración en una base nueva; cambiar el motor no copia registros existentes de MySQL. Si necesitas conservar datos previos, debes exportarlos y migrarlos por separado antes de retirar la base anterior.
 
+Los precios del menú de demostración están en pesos colombianos (COP), sin centavos. Para una base ya creada, ejecuta una sola vez `database/migrations/20261127_precios_cop.sql` en la base de datos configurada; en una base nueva, `database/schema.sql` ya carga esos valores. Los precios son orientativos y puedes editarlos desde la administración.
+
 ### Pruebas
+Los tests están separados por nivel. `integration` cubre rutas y flujos con Flask y SQLite en memoria; `unit` cubre la configuración aislada; `compatibility` verifica que los modelos compilen para PostgreSQL.
+
+Ejecutar todos los tests:
 ```bash
 python -m unittest discover -s tests
 ```
+
+Ejecutar una categoría:
+```bash
+python -m unittest discover -s tests/unit
+python -m unittest discover -s tests/integration
+python -m unittest discover -s tests/compatibility
+```
+
+La suite usa `unittest`; si pytest está instalado, también puede ejecutar todos los archivos con `pytest`.
+
+GitHub Actions ejecuta la suite en cada push y pull request para Python 3.12 y 3.13. Los envíos de login y registro están limitados a 5 por minuto e identificados por IP; las visitas normales a esos formularios no consumen el límite. Para despliegues con varias instancias configura `RATELIMIT_STORAGE_URI` con un almacenamiento compartido (por ejemplo, Redis). En local se usa memoria.
+
+La administración permite editar usuarios y productos. Las cuentas se desactivan en vez de borrarse para conservar la trazabilidad; los productos incluidos en pedidos históricos se ocultan del menú y no se eliminan. La confirmación del pago es manual y su estado actualizado se muestra en el historial y detalle del cliente; no se envían correos ni se procesa un cobro electrónico.
 
 ## Documentación Scrum
 

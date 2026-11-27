@@ -8,6 +8,7 @@ from ..models.mesero import Mesero
 from ..models.cocina import Cocina
 from ..models.cliente import Cliente
 from ..models.direccion_cliente import DireccionCliente
+from ..extensions import limiter
 
 auth_bp = Blueprint('auth', __name__)
 USER_MODELS = (Administrador, Mesero, Cocina, Cliente)
@@ -19,6 +20,7 @@ def _email_is_valid(email):
 
 @auth_bp.route('/', methods=['GET', 'POST'])
 @auth_bp.route('/login', methods=['GET', 'POST'])
+@limiter.limit('5 per minute', methods=['POST'])
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('auth.dashboard'))
@@ -44,6 +46,7 @@ def login():
 
 
 @auth_bp.route('/registro', methods=['GET', 'POST'])
+@limiter.limit('5 per minute', methods=['POST'])
 def registro():
     if current_user.is_authenticated:
         return redirect(url_for('auth.dashboard'))

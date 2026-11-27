@@ -163,7 +163,11 @@ def eliminar_direccion(direccion_id):
 def pedidos():
     historial = Pedido.query.filter_by(
         cliente_id=current_user.id
-    ).order_by(Pedido.created_at.desc()).all()
+    ).order_by(Pedido.created_at.desc()).paginate(
+        page=request.args.get('page', 1, type=int),
+        per_page=20,
+        error_out=False,
+    )
     return render_template('cliente/pedidos.html', pedidos=historial)
 
 

@@ -28,7 +28,7 @@
         <div class="detail-value">{{ pedido.created_at.strftime('%d/%m/%Y %H:%M') }}</div>
 
         <div class="detail-label">Total</div>
-        <div class="detail-value">${{ "%.2f"|format(pedido.total) }}</div>
+        <div class="detail-value">{{ pedido.total|cop }}</div>
 
         <div class="detail-label">Dirección</div>
         <div class="detail-value">{{ pedido.domicilio.direccion }}</div>
@@ -52,13 +52,19 @@
       <div class="card-body">
         {% for pago in pedido.pagos %}
         <div class="pago-item">
-          {{ pago.metodo|capitalize }} — ${{ "%.2f"|format(pago.monto) }}
-          <span class="badge bg-secondary ms-1">{{ pago.estado }}</span>
+          {{ pago.metodo|capitalize }} — {{ pago.monto|cop }}
+          {% if pago.estado == 'pagado' %}
+          <span class="badge bg-success ms-1">Pago confirmado</span>
+          {% elif pago.estado == 'rechazado' %}
+          <span class="badge bg-danger ms-1">Pago rechazado</span>
+          {% else %}
+          <span class="badge bg-warning text-dark ms-1">Pendiente de confirmación</span>
+          {% endif %}
         </div>
         {% else %}
         <p class="text-muted mb-0">No hay pagos registrados.</p>
         {% endfor %}
-        <p class="form-text mb-0">El pago se confirma manualmente por el restaurante. No se realiza un cobro electrónico.</p>
+        <p class="form-text mb-0">El estado se actualiza aquí cuando el restaurante confirma o rechaza el pago. No se realiza un cobro electrónico.</p>
       </div>
     </div>
   </div>
@@ -75,12 +81,12 @@
                 {% if detalle.nota %}<small class="d-block text-muted">{{ detalle.nota }}</small>{% endif %}
               </td>
               <td>{{ detalle.cantidad }}</td>
-              <td>${{ "%.2f"|format(detalle.subtotal) }}</td>
+              <td>{{ detalle.subtotal|cop }}</td>
             </tr>
             {% endfor %}
           </tbody>
           <tfoot><tr class="total-row fw-bold"><td colspan="2" class="text-end">Total</td>
-            <td>${{ "%.2f"|format(pedido.total) }}</td></tr></tfoot>
+            <td>{{ pedido.total|cop }}</td></tr></tfoot>
         </table>
       </div>
     </div>

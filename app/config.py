@@ -15,6 +15,8 @@ if DATABASE_URL:
 
 class Config:
     SECRET_KEY = os.getenv('SECRET_KEY', 'clave-local-solo-desarrollo-cambiar')
+    RATELIMIT_STORAGE_URI = os.getenv('RATELIMIT_STORAGE_URI', 'memory://')
+    RATELIMIT_ENABLED = True
 
     SQLALCHEMY_DATABASE_URI = DATABASE_URL or URL.create(
         drivername='postgresql+psycopg',

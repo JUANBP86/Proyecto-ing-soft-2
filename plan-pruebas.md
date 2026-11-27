@@ -16,6 +16,11 @@ El objetivo es comprobar los requisitos funcionales de mayor riesgo, prevenir re
 - Creación de pedidos y cálculo de totales.
 - Transiciones de estado de pedido y domicilio.
 - Registro manual de pagos.
+- Edición y baja lógica de usuarios; edición y eliminación segura de productos.
+- Reportes administrativos con filtros por fecha e ingresos de pagos confirmados.
+- Confirmación manual de pago visible en el historial y detalle del cliente.
+- Limitación de solicitudes de login/registro y cabeceras HTTP de seguridad.
+- Paginación de usuarios, productos, pedidos del cliente e informes.
 - Direcciones guardadas y historial del cliente.
 - Configuración de PostgreSQL y compilación de las restricciones de los modelos.
 - Pruebas de datos inválidos, cantidades fuera de rango y productos no disponibles.
@@ -34,14 +39,14 @@ El objetivo es comprobar los requisitos funcionales de mayor riesgo, prevenir re
 
 | Nivel | Herramienta | Responsable | Alcance principal | Cuándo se ejecuta |
 |---|---|---|---|---|
-| Unitaria | Python `unittest` | Desarrolladores | Reglas aisladas de dominio: cálculos, validaciones, configuración y expresiones SQL de los modelos | En cada cambio y antes de integrar una rama |
+| Unitaria | Python `unittest` | Desarrolladores | Reglas de dominio de pedidos: validación de líneas y cálculo decimal de subtotales; configuración PostgreSQL aislada | En cada cambio de dominio o configuración |
 | Integración | Flask test client y SQLite en memoria | Desarrolladores | Rutas, formularios, sesiones, permisos y persistencia de relaciones | En cada pull request |
-| Configuración | Pruebas `unittest` con `patch` | Desarrolladores | Variables PostgreSQL, prioridad de `DATABASE_URL` y rechazo de otros motores | Cuando cambie configuración o despliegue |
+| Compatibilidad de esquema | SQLAlchemy y dialecto PostgreSQL | Desarrolladores | Compilación de los modelos para verificar restricciones y sintaxis específica del motor | Cuando cambien modelos o restricciones |
 | Sistema/E2E | Playwright, pendiente de incorporar | QA | Flujos completos desde la interfaz con los cuatro roles | Antes de cada versión |
 | Aceptación UAT | Cliente o dueño del producto | Propietario y usuarios | Criterios HU-01 a HU-14 | Al cierre de cada iteración |
-| No funcional | k6/JMeter y OWASP ZAP, pendientes de incorporar | Desarrolladores y especialistas | Rendimiento, concurrencia y seguridad básica | Antes de producción |
+| No funcional | Pruebas de integración y k6/JMeter u OWASP ZAP, pendientes de incorporar | Desarrolladores y especialistas | Cabeceras de seguridad, rate limiting, rendimiento y concurrencia | Antes de producción |
 
-La suite actual combina pruebas de integración y unitarias bajo `unittest`. Se mantienen aisladas mediante una base SQLite en memoria, sin depender de PostgreSQL ni de servicios externos para los flujos funcionales. PostgreSQL se valida por separado con la compilación de modelos y una configuración de conexión explícita.
+Los tests están organizados en `tests/unit`, `tests/integration` y `tests/compatibility`. La suite actual tiene 8 pruebas unitarias, 19 de integración y 1 de compatibilidad (28 en total). Las pruebas funcionales usan SQLite en memoria y no dependen de servicios externos; la compatibilidad PostgreSQL se comprueba compilando las tablas con el dialecto correspondiente, no conectándose a un servidor PostgreSQL.
 
 ## 3. Casos prioritarios
 
@@ -61,6 +66,16 @@ La suite actual combina pruebas de integración y unitarias bajo `unittest`. Se 
 | PT-12 | Configuración PostgreSQL | Construir URL con componentes y contraseña especial | Crea un URI `postgresql+psycopg` válido |
 | PT-13 | Configuración PostgreSQL | Proporcionar `DATABASE_URL` MySQL | Se rechaza con un error explícito |
 | PT-14 | Seguridad | Enviar formularios protegidos sin CSRF | Respuesta 400 y ausencia de registro |
+| PT-15 | Gestión administrativa | Editar datos de un producto y eliminar uno sin pedidos asociados | Se guardan los cambios y el producto sin historial se elimina |
+| PT-16 | Gestión administrativa | Eliminar un producto asociado a pedidos | Se conserva el producto histórico y queda fuera del menú |
+| PT-17 | Gestión administrativa | Editar y desactivar un usuario | Se actualizan sus datos, se impide el acceso y se conservan sus relaciones |
+| PT-18 | Reportes admin | Filtrar pedidos por fechas y consultar ingresos | Se muestran únicamente los pedidos del período e ingresos de pagos confirmados |
+| PT-19 | Pago, HU-10 | Confirmar pago como mesero y consultar pedido como cliente | El detalle y el historial identifican el pago confirmado |
+| PT-20 | Paginación | Consultar la página siguiente de usuarios/productos/pedidos | Se muestran resultados de la página solicitada y se mantienen los controles |
+| PT-21 | Seguridad | Exceder el límite de intentos en login | El endpoint responde HTTP 429 después del umbral |
+| PT-22 | Seguridad | Consultar cualquier respuesta HTTP | Incluye `X-Content-Type-Options`, `X-Frame-Options` y `Referrer-Policy` |
+| PT-23 | Dominio de pedidos | Validar cantidades duplicadas/fuera de rango y subtotales | Rechaza líneas inválidas y calcula importes con `Decimal` |
+| PT-24 | Moneda local | Mostrar precios COP en menú, pedidos y administración; intentar guardar centavos | Usa separadores colombianos, etiqueta COP y rechaza precios con fracciones de peso |
 
 ## 4. Entorno y datos de prueba
 
@@ -151,7 +166,7 @@ La cobertura es un indicador de ejecución, no demuestra por sí sola la calidad
 | Antes de una versión | Ejecutar pruebas de humo, carga inicial y revisión de seguridad |
 | Después de producción | Realizar pruebas de humo y monitorear errores |
 
-Hasta esta entrega no existe un workflow de CI en `.github/workflows`. Como siguiente integración, el pipeline debe ejecutar primero unitarias e integración y bloquear una unión o despliegue cuando falle alguna prueba.
+El workflow `.github/workflows/tests.yml` ejecuta la suite en cada push y pull request, en Python 3.12 y 3.13. Una falla bloquea el job de pruebas; la protección de la rama debe configurarse en GitHub para exigir dicho job antes de fusionar.
 
 ## 8. Riesgos y mitigaciones
 
@@ -184,12 +199,16 @@ Comando actual:
 python -m unittest discover -s tests
 ```
 
-Resultado esperado de una ejecución válida: 14 pruebas aprobadas con la suite actual. Este número debe actualizarse cuando se agreguen o eliminen pruebas.
+Para ejecutar una categoría, se puede indicar su carpeta, por ejemplo `python -m unittest discover -s tests/unit`. Resultado esperado de una ejecución válida: 28 pruebas aprobadas con la suite actual. Este número debe actualizarse cuando se agreguen o eliminen pruebas.
 
 ## 10. Entregables
 
-- `tests/test_workflows.py`: pruebas de flujos y permisos.
-- `tests/test_database_config.py`: pruebas de configuración PostgreSQL.
+- `tests/unit/test_database_config.py`: pruebas unitarias de configuración PostgreSQL.
+- `tests/integration/test_workflows.py`: pruebas de flujos y permisos.
+- `tests/compatibility/test_postgres_schema.py`: prueba de compatibilidad de modelos con el dialecto PostgreSQL.
+- `tests/unit/test_order_domain.py`: pruebas unitarias de validaciones y cálculos de pedidos.
+- `tests/unit/test_currency_format.py`: pruebas de formato local para COP.
+- `.github/workflows/tests.yml`: ejecución de pruebas en integración continua.
 - Este plan de pruebas.
 - Registro de defectos encontrados y su estado.
 - Evidencia de ejecución en consola o CI.

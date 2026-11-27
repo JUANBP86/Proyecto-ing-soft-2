@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}Editar usuario{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-3 mb-4">
+  <a href="{{ url_for('admin.usuarios') }}" class="btn btn-outline-secondary btn-sm">Volver</a>
+  <h4 class="fw-bold mb-0"><i class="bi bi-person-gear"></i> Editar usuario</h4>
+</div>
+<div class="row justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <form method="POST">
+          {% include '_csrf.html' %}
+          <div class="mb-3">
+            <label class="form-label" for="nombre">Nombre</label>
+            <input id="nombre" class="form-control" name="nombre" maxlength="100" required value="{{ usuario.nombre }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="email">Correo</label>
+            <input id="email" class="form-control" type="email" name="email" maxlength="120" required value="{{ usuario.email }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="password">Nueva contraseña</label>
+            <input id="password" class="form-control" type="password" name="password" minlength="8" autocomplete="new-password">
+            <div class="form-text">Déjala vacía para conservar la contraseña actual. El rol no se modifica.</div>
+          </div>
+          <button type="submit" class="btn btn-primary">Guardar cambios</button>
+          <a href="{{ url_for('admin.usuarios') }}" class="btn btn-outline-secondary">Cancelar</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

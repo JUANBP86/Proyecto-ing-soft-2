@@ -1,6 +1,9 @@
-from flask import Blueprint, render_template, redirect, url_for, flash, request
-from flask_login import login_required, current_user
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
+
+from flask import Blueprint, abort, render_template, redirect, url_for, flash, request
+from flask_login import login_required, current_user
+from sqlalchemy import func, literal, select, union_all
 from ..extensions import db
 from ..models.administrador import Administrador
 from ..models.mesero import Mesero
@@ -9,10 +12,63 @@ from ..models.cliente import Cliente
 from ..models.producto import Producto
 from ..models.categoria import Categoria
 from ..models.mesa import Mesa
+from ..models.pago import Pago
 from ..models.pedido import Pedido
 from ..models.pedido_mesa import PedidoMesa
+from ..models.detalle_pedido import DetallePedido
 
 admin_bp = Blueprint('admin', __name__)
+USUARIO_MODELOS = {
+    'admin': Administrador,
+    'mesero': Mesero,
+    'cocina': Cocina,
+    'cliente': Cliente,
+}
+USUARIOS_POR_PAGINA = 20
+
+
+def _pagina_actual():
+    try:
+        return max(1, int(request.args.get('page', 1)))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _datos_producto_desde_formulario():
+    nombre = request.form.get('nombre', '').strip()
+    descripcion = request.form.get('descripcion', '').strip()
+    try:
+        precio = Decimal(request.form.get('precio', ''))
+        categoria_id = int(request.form.get('categoria_id', ''))
+    except (InvalidOperation, TypeError, ValueError):
+        return None, 'Ingresa un precio y una categoría válidos.'
+
+    categoria = db.session.get(Categoria, categoria_id)
+    if not nombre or len(nombre) > 120:
+        return None, 'Ingresa un nombre válido (máximo 120 caracteres).'
+    if len(descripcion) > 255:
+        return None, 'La descripción no puede superar 255 caracteres.'
+    if (not precio.is_finite() or precio <= 0
+            or precio >= Decimal('100000000')
+            or precio != precio.quantize(Decimal('1'))):
+        return None, 'El precio debe ser un valor entero positivo en pesos colombianos.'
+    if categoria is None:
+        return None, 'Selecciona una categoría existente.'
+
+    return {
+        'nombre': nombre,
+        'descripcion': descripcion or None,
+        'precio': precio,
+        'categoria_id': categoria.id,
+        'disponible': request.form.get('disponible') == 'on',
+    }, None
+
+
+def _buscar_usuario(rol, usuario_id):
+    modelo = USUARIO_MODELOS.get(rol)
+    if modelo is None:
+        abort(404)
+    return modelo, db.get_or_404(modelo, usuario_id)
 
 
 def require_admin(f):
@@ -48,10 +104,45 @@ def index():
 @login_required
 @require_admin
 def usuarios():
-    lista = []
-    for modelo in (Administrador, Mesero, Cocina, Cliente):
-        lista.extend(modelo.query.all())
-    return render_template('admin/usuarios.html', usuarios=lista)
+    consultas = [
+        select(
+            modelo.id.label('id'),
+            modelo.nombre.label('nombre'),
+            modelo.email.label('email'),
+            literal(rol).label('rol'),
+            modelo.activo.label('activo'),
+            modelo.created_at.label('created_at'),
+        )
+        for rol, modelo in USUARIO_MODELOS.items()
+    ]
+    union = union_all(*consultas).subquery()
+    total = db.session.scalar(select(func.count()).select_from(union))
+    pagina = _pagina_actual()
+    filas = db.session.execute(
+        select(union)
+        .order_by(
+            union.c.created_at.desc(),
+            union.c.rol.asc(),
+            union.c.id.desc(),
+        )
+        .offset((pagina - 1) * USUARIOS_POR_PAGINA)
+        .limit(USUARIOS_POR_PAGINA)
+    ).all()
+
+    por_rol = {}
+    for rol, modelo in USUARIO_MODELOS.items():
+        ids = [fila.id for fila in filas if fila.rol == rol]
+        por_rol[rol] = {
+            usuario.id: usuario
+            for usuario in modelo.query.filter(modelo.id.in_(ids)).all()
+        } if ids else {}
+    lista = [por_rol[fila.rol][fila.id] for fila in filas]
+    return render_template(
+        'admin/usuarios.html',
+        usuarios=lista,
+        pagina=pagina,
+        total_paginas=max(1, (total + USUARIOS_POR_PAGINA - 1) // USUARIOS_POR_PAGINA),
+    )
 
 
 @admin_bp.route('/usuarios/nuevo', methods=['GET', 'POST'])
@@ -64,15 +155,8 @@ def nuevo_usuario():
         password = request.form.get('password', '')
         rol      = request.form.get('rol')
 
-        modelos = {
-            'admin': Administrador,
-            'mesero': Mesero,
-            'cocina': Cocina,
-            'cliente': Cliente,
-        }
-
-        modelo = modelos.get(rol)
-        usuarios = (Administrador, Mesero, Cocina, Cliente)
+        modelo = USUARIO_MODELOS.get(rol)
+        usuarios = tuple(USUARIO_MODELOS.values())
         if not nombre or len(nombre) > 100:
             flash('Ingresa un nombre válido (máximo 100 caracteres).', 'danger')
         elif '@' not in email or len(email) > 120 or any(c.isspace() for c in email):
@@ -100,8 +184,12 @@ def nuevo_usuario():
 @login_required
 @require_admin
 def productos():
-    lista = Producto.query.all()
-    return render_template('admin/productos.html', productos=lista)
+    productos_paginados = Producto.query.order_by(Producto.nombre).paginate(
+        page=_pagina_actual(),
+        per_page=20,
+        error_out=False,
+    )
+    return render_template('admin/productos.html', productos=productos_paginados)
 
 
 @admin_bp.route('/productos/nuevo', methods=['GET', 'POST'])
@@ -110,39 +198,119 @@ def productos():
 def nuevo_producto():
     categorias = Categoria.query.all()
     if request.method == 'POST':
-        nombre       = request.form.get('nombre', '').strip()
-        descripcion  = request.form.get('descripcion', '').strip()
-        precio_texto = request.form.get('precio', '')
-        categoria_texto = request.form.get('categoria_id', '')
-        disponible   = request.form.get('disponible') == 'on'
-
-        try:
-            precio = Decimal(precio_texto)
-            categoria_id = int(categoria_texto)
-        except (InvalidOperation, TypeError, ValueError):
-            flash('Ingresa un precio y una categoría válidos.', 'danger')
+        datos, error = _datos_producto_desde_formulario()
+        if error:
+            flash(error, 'danger')
         else:
-            categoria = db.session.get(Categoria, categoria_id)
-            if not nombre or len(nombre) > 120:
-                flash('Ingresa un nombre válido (máximo 120 caracteres).', 'danger')
-            elif len(descripcion) > 255:
-                flash('La descripción no puede superar 255 caracteres.', 'danger')
-            elif (not precio.is_finite() or precio <= 0
-                  or precio >= Decimal('100000000')
-                  or precio != precio.quantize(Decimal('0.01'))):
-                flash('El precio debe ser mayor que cero y tener máximo dos decimales.', 'danger')
-            elif categoria is None:
-                flash('Selecciona una categoría existente.', 'danger')
-            else:
-                p = Producto(nombre=nombre, descripcion=descripcion or None,
-                             precio=precio, categoria_id=categoria.id,
-                             disponible=disponible)
-                db.session.add(p)
-                db.session.commit()
-                flash('Producto agregado.', 'success')
-                return redirect(url_for('admin.productos'))
+            db.session.add(Producto(**datos))
+            db.session.commit()
+            flash('Producto agregado.', 'success')
+            return redirect(url_for('admin.productos'))
 
     return render_template('admin/nuevo_producto.html', categorias=categorias)
+
+
+@admin_bp.route('/productos/<int:producto_id>/editar', methods=['GET', 'POST'])
+@login_required
+@require_admin
+def editar_producto(producto_id):
+    producto = db.get_or_404(Producto, producto_id)
+    categorias = Categoria.query.order_by(Categoria.nombre).all()
+    if request.method == 'POST':
+        datos, error = _datos_producto_desde_formulario()
+        if error:
+            flash(error, 'danger')
+        else:
+            for campo, valor in datos.items():
+                setattr(producto, campo, valor)
+            db.session.commit()
+            flash('Producto actualizado.', 'success')
+            return redirect(url_for('admin.productos'))
+    return render_template(
+        'admin/editar_producto.html',
+        producto=producto,
+        categorias=categorias,
+    )
+
+
+@admin_bp.route('/productos/<int:producto_id>/eliminar', methods=['POST'])
+@login_required
+@require_admin
+def eliminar_producto(producto_id):
+    producto = db.get_or_404(Producto, producto_id)
+    if DetallePedido.query.filter_by(producto_id=producto.id).first():
+        producto.disponible = False
+        db.session.commit()
+        flash(
+            'El producto tiene pedidos históricos; se ocultó del menú para conservarlos.',
+            'warning',
+        )
+    else:
+        db.session.delete(producto)
+        db.session.commit()
+        flash('Producto eliminado.', 'success')
+    return redirect(url_for('admin.productos'))
+
+
+@admin_bp.route('/usuarios/<rol>/<int:usuario_id>/editar', methods=['GET', 'POST'])
+@login_required
+@require_admin
+def editar_usuario(rol, usuario_id):
+    modelo, usuario = _buscar_usuario(rol, usuario_id)
+    if request.method == 'POST':
+        nombre = request.form.get('nombre', '').strip()
+        email = request.form.get('email', '').strip().lower()
+        password = request.form.get('password', '')
+        modelos = tuple(USUARIO_MODELOS.values())
+        email_en_uso = any(
+            otro_modelo.query.filter_by(email=email).first()
+            for otro_modelo in modelos
+            if otro_modelo is not modelo
+        ) or modelo.query.filter(
+            modelo.email == email,
+            modelo.id != usuario.id,
+        ).first()
+
+        if not nombre or len(nombre) > 100:
+            flash('Ingresa un nombre válido (máximo 100 caracteres).', 'danger')
+        elif '@' not in email or len(email) > 120 or any(c.isspace() for c in email):
+            flash('Ingresa un correo electrónico válido.', 'danger')
+        elif email_en_uso:
+            flash('Ya existe un usuario con ese email.', 'danger')
+        elif password and len(password) < 8:
+            flash('La contraseña debe tener al menos 8 caracteres.', 'danger')
+        else:
+            usuario.nombre = nombre
+            usuario.email = email
+            if password:
+                usuario.set_password(password)
+            db.session.commit()
+            flash('Usuario actualizado.', 'success')
+            return redirect(url_for('admin.usuarios'))
+    return render_template('admin/editar_usuario.html', usuario=usuario)
+
+
+@admin_bp.route('/usuarios/<rol>/<int:usuario_id>/estado', methods=['POST'])
+@login_required
+@require_admin
+def alternar_estado_usuario(rol, usuario_id):
+    modelo, usuario = _buscar_usuario(rol, usuario_id)
+    if not usuario.activo:
+        usuario.activo = True
+    elif usuario.get_id() == current_user.get_id():
+        flash('No puedes desactivar tu propia cuenta.', 'danger')
+        return redirect(url_for('admin.usuarios'))
+    elif modelo is Administrador and Administrador.query.filter_by(activo=True).count() <= 1:
+        flash('No puedes desactivar al último administrador activo.', 'danger')
+        return redirect(url_for('admin.usuarios'))
+    else:
+        usuario.activo = False
+    db.session.commit()
+    flash(
+        f'Usuario {"activado" if usuario.activo else "desactivado"}.',
+        'success',
+    )
+    return redirect(url_for('admin.usuarios'))
 
 
 @admin_bp.route('/productos/<int:producto_id>/disponibilidad', methods=['POST'])
@@ -266,3 +434,55 @@ def cancelar_pedido(pedido_id):
     db.session.commit()
     flash(f'Pedido #{pedido.id} cancelado.', 'success')
     return redirect(url_for('admin.index'))
+
+
+@admin_bp.route('/reportes')
+@login_required
+@require_admin
+def reportes():
+    fecha_inicio_texto = request.args.get('desde', '').strip()
+    fecha_fin_texto = request.args.get('hasta', '').strip()
+    try:
+        fecha_inicio = date.fromisoformat(fecha_inicio_texto) if fecha_inicio_texto else None
+        fecha_fin = date.fromisoformat(fecha_fin_texto) if fecha_fin_texto else None
+    except ValueError:
+        fecha_inicio = fecha_fin = None
+        flash('Las fechas del reporte no son válidas.', 'danger')
+    if fecha_inicio and fecha_fin and fecha_inicio > fecha_fin:
+        fecha_inicio = fecha_fin = None
+        flash('La fecha inicial no puede ser posterior a la fecha final.', 'danger')
+
+    consulta = Pedido.query
+    if fecha_inicio:
+        consulta = consulta.filter(
+            Pedido.created_at >= datetime.combine(fecha_inicio, time.min)
+        )
+    if fecha_fin:
+        consulta = consulta.filter(
+            Pedido.created_at < datetime.combine(fecha_fin + timedelta(days=1), time.min)
+        )
+
+    estado_rows = db.session.query(
+        Pedido.estado, func.count(Pedido.id)
+    ).filter(Pedido.id.in_(consulta.with_entities(Pedido.id))).group_by(Pedido.estado).all()
+    pagos = db.session.query(func.coalesce(func.sum(Pago.monto), 0)).join(
+        Pedido, Pago.pedido_id == Pedido.id
+    ).filter(
+        Pago.estado == 'pagado',
+        Pedido.id.in_(consulta.with_entities(Pedido.id)),
+    ).scalar()
+    total_pedidos = consulta.count()
+    pedidos = consulta.order_by(Pedido.created_at.desc()).paginate(
+        page=_pagina_actual(),
+        per_page=20,
+        error_out=False,
+    )
+    return render_template(
+        'admin/reportes.html',
+        pedidos=pedidos,
+        total_pedidos=total_pedidos,
+        estados=dict(estado_rows),
+        total_pagado=Decimal(pagos or 0),
+        fecha_inicio=fecha_inicio_texto,
+        fecha_fin=fecha_fin_texto,
+    )
