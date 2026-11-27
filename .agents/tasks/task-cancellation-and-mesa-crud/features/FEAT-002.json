@@ -1,0 +1,30 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Full Mesa CRUD for admin: add POST /admin/mesas/nueva, POST /admin/mesas/<id>/editar, and POST /admin/mesas/<id>/eliminar routes in admin.py, then overhaul app/templates/admin/mesas.html to add a creation form, per-row Edit/Delete buttons, Bootstrap 5 modals for create and edit, and color badges for mesa estado. Independent of FEAT-001 — touches only admin.py and admin/mesas.html.",
+  "status": "completed",
+  "steps": [
+    "In app/routes/admin.py, add 'from ..models.pedido_mesa import PedidoMesa' import if not already present (FEAT-001 may have added it; add conditionally only if missing). Add route 'nueva_mesa' at POST /admin/mesas/nueva decorated @login_required, @require_admin. Read numero=request.form.get('numero','').strip() and capacidad=request.form.get('capacidad','').strip(). Validate: both must be integers, numero >= 1, capacidad >= 1, Mesa.query.filter_by(numero=int(numero)).first() must be None (uniqueness). On error flash danger and redirect to admin.mesas. On success: db.session.add(Mesa(numero=int(numero), capacidad=int(capacidad))), db.session.commit(), flash 'Mesa {numero} creada.', redirect to admin.mesas.",
+    "In app/routes/admin.py, add route 'editar_mesa' at POST /admin/mesas/<int:mesa_id>/editar decorated @login_required, @require_admin. Fetch mesa = db.get_or_404(Mesa, mesa_id). Read and validate nuevo_numero and nueva_capacidad from form (same int checks; uniqueness check excludes current mesa: Mesa.query.filter(Mesa.numero==int(nuevo_numero), Mesa.id!=mesa_id).first() must be None). Update mesa.numero and mesa.capacidad, commit, flash success, redirect to admin.mesas.",
+    "In app/routes/admin.py, add route 'eliminar_mesa' at POST /admin/mesas/<int:mesa_id>/eliminar decorated @login_required, @require_admin. Fetch mesa = db.get_or_404(Mesa, mesa_id). Check active orders: active = Pedido.query.join(PedidoMesa).filter(PedidoMesa.mesa_id==mesa_id, Pedido.estado.in_(['pendiente','en_preparacion','listo'])).count(). If active > 0, flash 'No se puede eliminar: la mesa tiene pedidos activos.' danger, redirect to admin.mesas. Otherwise db.session.delete(mesa), db.session.commit(), flash 'Mesa eliminada.', redirect to admin.mesas.",
+    "Replace app/templates/admin/mesas.html completely. Keep the existing CSS styles block and color classes (mesa-disponible, mesa-ocupada, etc.). Changes: (a) Add a 'Nueva mesa' Bootstrap 5 modal with a form POST to url_for('admin.nueva_mesa') containing fields numero (number, min=1, required) and capacidad (number, min=1, value=4, required), plus {% include '_csrf.html' %}. Add a trigger button 'Nueva mesa' (btn-warning) next to the page title. (b) Switch the mesa display from pure-visual cards to cards that also contain Edit and Delete controls. Each card body keeps the existing mesa-numero, mesa-capacidad, estado badge display. Add below them: a small 'Editar' button (btn-outline-secondary btn-sm) that opens a per-mesa edit modal, and a 'Eliminar' form (POST to url_for('admin.eliminar_mesa', mesa_id=mesa.id)) with btn-outline-danger btn-sm and onsubmit JS confirm dialog. (c) The edit modal is generated inside the {% for mesa in mesas %} loop with id='editModal{{ mesa.id }}'. Its form POSTs to url_for('admin.editar_mesa', mesa_id=mesa.id), includes {% include '_csrf.html' %}, and has pre-filled numero and capacidad inputs. (d) The estado badge already uses bg-success/bg-danger — keep that. Add the text: 'disponible' renders bg-success, 'ocupada' renders bg-danger (already present in the original template; preserve it). Do NOT remove any existing CSS class or layout; only extend it.",
+    "Add integration test method 'test_admin_can_create_edit_delete_mesa' to tests/integration/test_workflows.py. Test: create Administrador, login, POST /admin/mesas/nueva with numero='5', capacidad='6', verify Mesa.query.filter_by(numero=5).first() exists. Then POST /admin/mesas/<id>/editar with nuevo_numero='5', nueva_capacidad='8', verify capacidad updated. Then POST /admin/mesas/<id>/eliminar, verify mesa deleted. Also test that eliminar is blocked when mesa has an active pedido: create a Mesero + pedido on that mesa (or reuse Mesa 1 from setUp), set estado pendiente, attempt DELETE, verify mesa still exists."
+  ],
+  "acceptance_criteria": [
+    "POST /admin/mesas/nueva with valid numero and capacidad creates a new Mesa row and flashes success",
+    "POST /admin/mesas/nueva with a duplicate numero flashes a danger message and does not create a duplicate",
+    "POST /admin/mesas/nueva with capacidad=0 flashes a danger message",
+    "POST /admin/mesas/<id>/editar updates numero and capacidad and flashes success",
+    "POST /admin/mesas/<id>/eliminar deletes the mesa when it has no active orders",
+    "POST /admin/mesas/<id>/eliminar flashes danger and leaves the mesa intact when it has at least one active order",
+    "admin/mesas.html shows a 'Nueva mesa' button that opens a Bootstrap modal with a form including {% include '_csrf.html' %}",
+    "Each mesa card in admin/mesas.html has Edit and Delete controls; Delete uses a JS confirm dialog",
+    "Estado badge is green (bg-success) for 'disponible' and red (bg-danger) for 'ocupada'",
+    "python -m unittest discover -s tests passes without errors"
+  ],
+  "verification": [
+    "cd 'd:\\juan\\juan perso\\Proyecto-ing-soft-2' && python -m unittest discover -s tests"
+  ],
+  "blocked_reason": null,
+  "findings": "PedidoMesa import was already present in admin.py from FEAT-001. All three CRUD routes added cleanly. Template overhauled with Bootstrap 5 modals (create + per-mesa edit), Edit/Delete controls per card, color badges preserved. Integration test covers create, duplicate rejection, zero-capacity rejection, edit, blocked delete (active order), and successful delete. 18/18 tests pass."
+}

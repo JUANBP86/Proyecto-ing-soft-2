@@ -169,6 +169,79 @@ def mesas():
     return render_template('admin/mesas.html', mesas=lista)
 
 
+# ── Mesa CRUD ────────────────────────────────────────────
+@admin_bp.route('/mesas/nueva', methods=['POST'])
+@login_required
+@require_admin
+def nueva_mesa():
+    numero = request.form.get('numero', '').strip()
+    capacidad = request.form.get('capacidad', '').strip()
+    try:
+        numero_int = int(numero)
+        capacidad_int = int(capacidad)
+    except (ValueError, TypeError):
+        flash('Número y capacidad deben ser enteros.', 'danger')
+        return redirect(url_for('admin.mesas'))
+    if numero_int < 1 or capacidad_int < 1:
+        flash('Número y capacidad deben ser al menos 1.', 'danger')
+        return redirect(url_for('admin.mesas'))
+    if Mesa.query.filter_by(numero=numero_int).first():
+        flash(f'Ya existe una mesa con el número {numero_int}.', 'danger')
+        return redirect(url_for('admin.mesas'))
+    db.session.add(Mesa(numero=numero_int, capacidad=capacidad_int))
+    db.session.commit()
+    flash(f'Mesa {numero_int} creada.', 'success')
+    return redirect(url_for('admin.mesas'))
+
+
+@admin_bp.route('/mesas/<int:mesa_id>/editar', methods=['POST'])
+@login_required
+@require_admin
+def editar_mesa(mesa_id):
+    mesa = db.get_or_404(Mesa, mesa_id)
+    nuevo_numero = request.form.get('nuevo_numero', '').strip()
+    nueva_capacidad = request.form.get('nueva_capacidad', '').strip()
+    try:
+        nuevo_numero_int = int(nuevo_numero)
+        nueva_capacidad_int = int(nueva_capacidad)
+    except (ValueError, TypeError):
+        flash('Número y capacidad deben ser enteros.', 'danger')
+        return redirect(url_for('admin.mesas'))
+    if nuevo_numero_int < 1 or nueva_capacidad_int < 1:
+        flash('Número y capacidad deben ser al menos 1.', 'danger')
+        return redirect(url_for('admin.mesas'))
+    conflicto = Mesa.query.filter(
+        Mesa.numero == nuevo_numero_int,
+        Mesa.id != mesa_id
+    ).first()
+    if conflicto:
+        flash(f'Ya existe otra mesa con el número {nuevo_numero_int}.', 'danger')
+        return redirect(url_for('admin.mesas'))
+    mesa.numero = nuevo_numero_int
+    mesa.capacidad = nueva_capacidad_int
+    db.session.commit()
+    flash(f'Mesa {nuevo_numero_int} actualizada.', 'success')
+    return redirect(url_for('admin.mesas'))
+
+
+@admin_bp.route('/mesas/<int:mesa_id>/eliminar', methods=['POST'])
+@login_required
+@require_admin
+def eliminar_mesa(mesa_id):
+    mesa = db.get_or_404(Mesa, mesa_id)
+    activos = Pedido.query.join(PedidoMesa).filter(
+        PedidoMesa.mesa_id == mesa_id,
+        Pedido.estado.in_(['pendiente', 'en_preparacion', 'listo'])
+    ).count()
+    if activos > 0:
+        flash('No se puede eliminar: la mesa tiene pedidos activos.', 'danger')
+        return redirect(url_for('admin.mesas'))
+    db.session.delete(mesa)
+    db.session.commit()
+    flash('Mesa eliminada.', 'success')
+    return redirect(url_for('admin.mesas'))
+
+
 # ── Cancelación de pedidos ────────────────────────────────
 @admin_bp.route('/pedido/<int:pedido_id>/cancelar', methods=['POST'])
 @login_required

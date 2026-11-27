@@ -13,6 +13,7 @@ from app.models.domicilio import Domicilio
 from app.models.mesa import Mesa
 from app.models.mesero import Mesero
 from app.models.pedido import Pedido
+from app.models.pedido_mesa import PedidoMesa
 from app.models.producto import Producto
 
 
@@ -441,6 +442,80 @@ class WorkflowTests(unittest.TestCase):
             pedido = db.session.get(Pedido, pedido_id)
             self.assertEqual(pedido.estado, 'cancelado')
             self.assertEqual(pedido.mesas_pedido[0].mesa.estado, 'disponible')
+
+    def test_admin_can_create_edit_delete_mesa(self):
+        self.crear_usuario(Administrador, 'admin@example.com')
+        self.login(self.client, 'admin@example.com')
+
+        # Create a new mesa
+        response = self.client.post('/admin/mesas/nueva', data={
+            'numero': '5',
+            'capacidad': '6'
+        })
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            mesa = Mesa.query.filter_by(numero=5).first()
+            self.assertIsNotNone(mesa)
+            self.assertEqual(mesa.capacidad, 6)
+            mesa_id = mesa.id
+
+        # Duplicate numero is rejected
+        response = self.client.post('/admin/mesas/nueva', data={
+            'numero': '5',
+            'capacidad': '2'
+        }, follow_redirects=True)
+        self.assertEqual(response.status_code, 200)
+        with self.app.app_context():
+            self.assertEqual(Mesa.query.filter_by(numero=5).count(), 1)
+
+        # Zero capacidad is rejected
+        response = self.client.post('/admin/mesas/nueva', data={
+            'numero': '10',
+            'capacidad': '0'
+        }, follow_redirects=True)
+        self.assertEqual(response.status_code, 200)
+        with self.app.app_context():
+            self.assertIsNone(Mesa.query.filter_by(numero=10).first())
+
+        # Edit the mesa
+        response = self.client.post(f'/admin/mesas/{mesa_id}/editar', data={
+            'nuevo_numero': '5',
+            'nueva_capacidad': '8'
+        })
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            mesa = db.session.get(Mesa, mesa_id)
+            self.assertEqual(mesa.capacidad, 8)
+
+        # Eliminar is blocked when mesa has an active pedido
+        self.crear_usuario(Mesero, 'mesero@example.com')
+        mesero_client = self.app.test_client()
+        self.login(mesero_client, 'mesero@example.com')
+        mesero_client.post('/mesero/nuevo-pedido', data={
+            'tipo': 'salon',
+            'mesa_id': '1',
+            'producto_id': ['1'],
+            'cantidad': ['1'],
+            'nota': ['']
+        })
+        with self.app.app_context():
+            pedido = Pedido.query.one()
+            pedido_id = pedido.id
+            mesa1 = Mesa.query.filter_by(numero=1).first()
+            mesa1_id = mesa1.id
+
+        response = self.client.post(f'/admin/mesas/{mesa1_id}/eliminar',
+                                    follow_redirects=True)
+        self.assertEqual(response.status_code, 200)
+        with self.app.app_context():
+            self.assertIsNotNone(db.session.get(Mesa, mesa1_id))
+
+        # Delete the new mesa (no active orders)
+        response = self.client.post(f'/admin/mesas/{mesa_id}/eliminar')
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Mesa, mesa_id))
+
 
 if __name__ == '__main__':
     unittest.main()
